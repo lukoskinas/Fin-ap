@@ -1,0 +1,13 @@
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    database_url: str = "postgresql://finap:finap@localhost:5432/finap"
+    finnhub_api_key: str = ""
+    price_cache_ttl_seconds: int = 60
+    cors_origins: str = "http://localhost:3000"
+
+    model_config = {"env_file": ".env"}
+
+
+settings = Settings()
