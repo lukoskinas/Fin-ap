@@ -39,6 +39,12 @@ Four components:
 
 Data flow: Finnhub → FastAPI → PostgreSQL. Next.js → FastAPI. Other projects → FastAPI.
 
+### Cross-Cutting Concerns
+
+- **CORS:** FastAPI backend configures CORS middleware to allow requests from the Next.js dev server origin (and configurable additional origins via `CORS_ORIGINS` env var).
+- **Database migrations:** For the PoC, use SQLAlchemy `create_all()` on startup. No Alembic setup initially.
+- **Finnhub rate limiting:** Handled reactively — catch 429 responses and return 503 to the client. The price cache is the primary defense against hitting the limit. No proactive rate limiter for PoC.
+
 ## Data Model
 
 ### accounts
@@ -82,28 +88,36 @@ Unique constraint on (`account_id`, `symbol`).
 | price | decimal | Cached price |
 | fetched_at | timestamp | When price was fetched |
 
-Stale after configurable TTL (default 60 seconds).
+Stale after configurable TTL (default 60 seconds, set via `PRICE_CACHE_TTL_SECONDS` environment variable).
+
+### Data Model Rules
+
+- **Quantity** must be a positive integer. Fractional shares are not supported.
+- **Avg cost basis on SELL:** Selling does not change `avg_cost_basis` — it only reduces `quantity`. The average cost basis reflects the weighted average of purchases only.
+- **Holding deletion:** When a sell reduces `quantity` to 0, the holdings row is deleted. A subsequent buy of the same symbol creates a new row with a fresh cost basis.
 
 ## API Design
 
 All endpoints return JSON. Accounts identified by UUID. No authentication for PoC.
 
 ### Account Endpoints
-- `POST /api/accounts` — Create account with starting balance
-- `GET /api/accounts/{id}` — Get account details (balance, name)
-- `GET /api/accounts/{id}/summary` — Balance + total portfolio value + overall P/L
+- `GET /api/accounts` — List all accounts. Returns `[{id, name, balance, created_at}]`.
+- `POST /api/accounts` — Create account. Request: `{name: string, initial_balance: decimal}`. Both fields required. Returns the created account object.
+- `GET /api/accounts/{id}` — Get account details. Returns `{id, name, balance, initial_balance, created_at, updated_at}`.
+- `GET /api/accounts/{id}/summary` — Returns `{id, name, balance, portfolio_value, total_pnl, total_pnl_percent}`.
+- `DELETE /api/accounts/{id}` — Delete account and all associated trades/holdings. Returns 204.
 
 ### Stock Data Endpoints
-- `GET /api/stocks/search?q=apple` — Search symbols/company names via Finnhub
-- `GET /api/stocks/{symbol}/quote` — Current price (served from cache when fresh)
-- `GET /api/stocks/{symbol}/profile` — Company info (name, sector, logo)
+- `GET /api/stocks/search?q=apple` — Search symbols/company names via Finnhub. Returns `[{symbol, description}]`.
+- `GET /api/stocks/{symbol}/quote` — Returns `{symbol, price, change, percent_change, high, low, open, previous_close, timestamp}`. Served from cache when fresh.
+- `GET /api/stocks/{symbol}/profile` — Returns `{symbol, name, sector, logo, currency, exchange}`.
 
 ### Trade Endpoints
-- `POST /api/trades` — Place a trade `{account_id, symbol, side, quantity}`. Price fetched from current market data. Returns executed trade with price filled in.
-- `GET /api/trades?account_id={id}` — Trade history for an account
+- `POST /api/trades` — Place a trade. Request: `{account_id: uuid, symbol: string, side: "BUY"|"SELL", quantity: integer}`. Price fetched at execution time. Returns `{id, account_id, symbol, side, quantity, price_per_share, total_cost, created_at}`.
+- `GET /api/trades?account_id={id}&limit=50&offset=0` — Trade history for an account, newest first. Paginated with `limit` (default 50, max 200) and `offset`. Returns `{trades: [...], total: integer}`.
 
 ### Portfolio Endpoints
-- `GET /api/portfolio?account_id={id}` — Current holdings with current market value and unrealized P/L per position
+- `GET /api/portfolio?account_id={id}` — Returns `{holdings: [{symbol, quantity, avg_cost_basis, current_price, market_value, unrealized_pnl, unrealized_pnl_percent}], total_value: decimal}`.
 
 ### Trade Execution Flow
 1. Validate: sufficient balance (buy) or sufficient shares (sell)
@@ -111,14 +125,16 @@ All endpoints return JSON. Accounts identified by UUID. No authentication for Po
 3. In a single database transaction:
    - Create trade record
    - Update account balance
-   - Upsert holding (update quantity and recalculate avg cost basis)
+   - Upsert holding: BUY increases quantity and recalculates weighted avg cost basis; SELL decreases quantity (cost basis unchanged). Delete holding row if quantity reaches 0.
 4. Return executed trade
 
 ## Frontend (PoC)
 
 Single-page dashboard layout:
 
-**Top nav:** App name, page links (Dashboard, Portfolio, Trade History), active account with balance.
+**Account selection:** On first visit (or if no account exists), show a simple create-account dialog (name + starting balance). Account selector dropdown in the nav for switching between accounts.
+
+**Top nav:** App name, page links (Dashboard, Portfolio, Trade History), account selector with balance.
 
 **Dashboard (main view):**
 - Summary cards: Cash Balance, Portfolio Value, Total P/L
@@ -142,7 +158,7 @@ Single-page dashboard layout:
 | Insufficient balance | 400 with current balance |
 | Insufficient shares for sell | 400 with current holding quantity |
 | Invalid symbol | 404 |
-| Zero/negative quantity | 422 |
+| Zero/negative/fractional quantity | 422 |
 | Finnhub rate limited (429) | 503 with retry-after hint |
 | Finnhub down | 503 — trades blocked, no stale prices |
 | Account not found | 404 |
