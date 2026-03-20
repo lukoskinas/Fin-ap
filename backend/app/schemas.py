@@ -16,8 +16,8 @@ class AccountCreate(BaseModel):
 class AccountResponse(BaseModel):
     id: uuid.UUID
     name: str
-    balance: Decimal
-    initial_balance: Decimal
+    balance: float
+    initial_balance: float
     created_at: datetime
     updated_at: datetime
 
@@ -27,7 +27,7 @@ class AccountResponse(BaseModel):
 class AccountListItem(BaseModel):
     id: uuid.UUID
     name: str
-    balance: Decimal
+    balance: float
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -36,10 +36,10 @@ class AccountListItem(BaseModel):
 class AccountSummary(BaseModel):
     id: uuid.UUID
     name: str
-    balance: Decimal
-    portfolio_value: Decimal
-    total_pnl: Decimal
-    total_pnl_percent: Decimal
+    balance: float
+    portfolio_value: float
+    total_pnl: float
+    total_pnl_percent: float
 
 
 # --- Trade ---
@@ -58,8 +58,8 @@ class TradeResponse(BaseModel):
     symbol: str
     side: str
     quantity: int
-    price_per_share: Decimal
-    total_cost: Decimal
+    price_per_share: float
+    total_cost: float
     created_at: datetime
 
     model_config = {"from_attributes": True, "use_enum_values": True}
@@ -76,16 +76,16 @@ class TradeListResponse(BaseModel):
 class HoldingResponse(BaseModel):
     symbol: str
     quantity: int
-    avg_cost_basis: Decimal
-    current_price: Decimal
-    market_value: Decimal
-    unrealized_pnl: Decimal
-    unrealized_pnl_percent: Decimal
+    avg_cost_basis: float
+    current_price: float
+    market_value: float
+    unrealized_pnl: float
+    unrealized_pnl_percent: float
 
 
 class PortfolioResponse(BaseModel):
     holdings: list[HoldingResponse]
-    total_value: Decimal
+    total_value: float
 
 
 # --- Stock ---
@@ -98,13 +98,13 @@ class StockSearchResult(BaseModel):
 
 class StockQuote(BaseModel):
     symbol: str
-    price: Decimal
-    change: Decimal
-    percent_change: Decimal
-    high: Decimal
-    low: Decimal
-    open: Decimal
-    previous_close: Decimal
+    price: float
+    change: float
+    percent_change: float
+    high: float
+    low: float
+    open: float
+    previous_close: float
     timestamp: int
 
 
