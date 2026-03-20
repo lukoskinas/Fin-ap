@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository. It should evolve alongside the project — update it as architecture, commands, or conventions change.
 
 ## Project Overview
 
@@ -8,17 +8,20 @@ Fin-ap is a paper trading system with a Python/FastAPI backend and Next.js front
 
 ## Commands
 
-### Database
+### Docker (database + backend)
 ```bash
-docker compose up -d                    # Start PostgreSQL
+docker compose up -d                    # Start all services (DB + backend)
+docker compose up -d --build            # Rebuild after backend code changes
+docker compose down                     # Stop all services
+docker compose logs -f backend          # Tail backend logs
 docker compose exec db psql -U finap -c "CREATE DATABASE finap_test;"  # One-time test DB setup
 ```
 
-### Backend
+### Backend (local dev — only needed for tests or debugging)
 ```bash
 cd backend
-pip install -e ".[dev]"    # Install with dev dependencies
-uvicorn app.main:app --reload --port 8000   # Dev server
+pip install -e ".[dev]"    # Install with dev dependencies (requires venv)
+uvicorn app.main:app --reload --port 8000   # Dev server (alternative to Docker)
 pytest -v                  # Run all tests
 pytest -v tests/test_trades.py             # Run single test file
 pytest -v tests/test_trades.py::test_buy   # Run single test
@@ -33,14 +36,15 @@ npm run build     # Production build
 ```
 
 ### Environment Files
-- `backend/.env` — requires `FINNHUB_API_KEY` (copy from `.env.example`)
+- `backend/.env` — requires `FINNHUB_API_KEY` (copy from `.env.example`); only used for local dev/tests
 - `frontend/.env.local` — sets `NEXT_PUBLIC_API_URL` (copy from `.env.local.example`)
+- `docker-compose.yml` — backend env vars (DATABASE_URL, FINNHUB_API_KEY, etc.) are set inline; DB connection uses `db` hostname for container networking
 
 ## Architecture
 
-**Monorepo** with two independent apps sharing a PostgreSQL 16 database.
+**Monorepo** with two independent apps sharing a PostgreSQL 16 database. The database and backend run as Docker Compose services (`docker-compose.yml`) with `restart: unless-stopped` so they persist across terminal closures and reboots.
 
-### Backend (`backend/`)
+### Backend (`backend/` — Dockerized via `backend/Dockerfile`)
 - **FastAPI** with SQLAlchemy ORM, Pydantic schemas, and dependency injection
 - **Four routers**: `accounts`, `stocks`, `trades`, `portfolio` — all under `/api/`
 - **Finnhub integration** (`app/finnhub_client.py`): wraps finnhub-python with a `PriceCache` model for TTL-based caching to minimize API calls

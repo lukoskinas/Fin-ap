@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:16
+    restart: unless-stopped
     environment:
       POSTGRES_USER: finap
       POSTGRES_PASSWORD: finap
@@ -9,6 +10,19 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://finap:finap@db:5432/finap
+      FINNHUB_API_KEY: ${FINNHUB_API_KEY:-d6tmbm9r01qhkb44oj20d6tmbm9r01qhkb44oj2g}
+      PRICE_CACHE_TTL_SECONDS: 60
+      CORS_ORIGINS: http://localhost:3000,http://localhost:3001
+    depends_on:
+      - db
 
 volumes:
   pgdata:

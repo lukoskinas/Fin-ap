@@ -16,6 +16,9 @@ A fake (paper) trading system with a reusable REST API and proof-of-concept web 
 # Start PostgreSQL
 docker compose up -d
 
+#Stop PostgresSQL
+docker compose down
+
 # Backend
 cd backend
 pip install -e ".[dev]"
