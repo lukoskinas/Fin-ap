@@ -5,9 +5,10 @@ import { portfolio as portfolioApi, Holding } from "@/lib/api";
 
 interface Props {
   accountId: string;
+  onHoldingClick?: (holding: Holding) => void;
 }
 
-export default function HoldingsTable({ accountId }: Props) {
+export default function HoldingsTable({ accountId, onHoldingClick }: Props) {
   const [holdings, setHoldings] = useState<Holding[]>([]);
 
   useEffect(() => {
@@ -43,7 +44,11 @@ export default function HoldingsTable({ accountId }: Props) {
             const pnlColor = h.unrealized_pnl >= 0 ? "text-green-400" : "text-red-400";
             const sign = h.unrealized_pnl >= 0 ? "+" : "";
             return (
-              <tr key={h.symbol} className="border-t border-gray-800">
+              <tr
+                key={h.symbol}
+                className={`border-t border-gray-800${onHoldingClick ? " cursor-pointer hover:bg-gray-800" : ""}`}
+                onClick={onHoldingClick ? () => onHoldingClick(h) : undefined}
+              >
                 <td className="px-4 py-2 font-bold text-blue-400">{h.symbol}</td>
                 <td className="px-4 py-2">{h.quantity}</td>
                 <td className="px-4 py-2">${h.avg_cost_basis.toFixed(2)}</td>
