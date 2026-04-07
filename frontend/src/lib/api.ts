@@ -96,6 +96,7 @@ export interface Trade {
   quantity: number;
   price_per_share: number;
   total_cost: number;
+  amount?: number;
   created_at: string;
 }
 
@@ -105,10 +106,15 @@ export interface TradeList {
 }
 
 export const trades = {
-  place: (account_id: string, symbol: string, side: "BUY" | "SELL", quantity: number) =>
+  place: (
+    account_id: string,
+    symbol: string,
+    side: "BUY" | "SELL",
+    opts: { quantity: number } | { amount: number },
+  ) =>
     request<Trade>("/api/trades", {
       method: "POST",
-      body: JSON.stringify({ account_id, symbol, side, quantity }),
+      body: JSON.stringify({ account_id, symbol, side, ...opts }),
     }),
   list: (account_id: string, limit = 50, offset = 0) =>
     request<TradeList>(`/api/trades?account_id=${account_id}&limit=${limit}&offset=${offset}`),
