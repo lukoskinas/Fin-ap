@@ -15,13 +15,17 @@ export default function SellDialog({ holding, accountId, onComplete, onClose }: 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const qty = parseInt(quantity) || 0;
-  const isValid = qty >= 1 && qty <= holding.quantity;
+  function truncateToTwo(n: number): number {
+    return Math.trunc(n * 100) / 100;
+  }
+
+  const qty = parseFloat(quantity) || 0;
+  const isValid = qty >= 0.01 && qty <= holding.quantity;
   const estimatedProceeds = qty * holding.current_price;
   const realizedPnl = (holding.current_price - holding.avg_cost_basis) * qty;
 
   function setPercent(pct: number) {
-    setQuantity(Math.floor(holding.quantity * pct).toString());
+    setQuantity(truncateToTwo(holding.quantity * pct).toString());
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -30,7 +34,7 @@ export default function SellDialog({ holding, accountId, onComplete, onClose }: 
     setError("");
     setLoading(true);
     try {
-      await trades.place(accountId, holding.symbol, "SELL", qty);
+      await trades.place(accountId, holding.symbol, "SELL", { quantity: qty });
       onComplete();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sell failed");
@@ -62,7 +66,7 @@ export default function SellDialog({ holding, accountId, onComplete, onClose }: 
         <div className="grid grid-cols-2 gap-3 bg-gray-800 rounded-lg p-3 mb-4 text-sm">
           <div>
             <span className="text-gray-400 text-xs">Shares owned</span>
-            <div className="text-white font-bold">{holding.quantity}</div>
+            <div className="text-white font-bold">{holding.quantity.toFixed(2)}</div>
           </div>
           <div className="text-right">
             <span className="text-gray-400 text-xs">Avg cost basis</span>
@@ -87,7 +91,8 @@ export default function SellDialog({ holding, accountId, onComplete, onClose }: 
               type="number"
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
-              min="1"
+              min="0.01"
+              step="0.01"
               max={holding.quantity}
               className="flex-1 bg-gray-800 border border-gray-600 rounded px-3 py-2 text-white"
             />
@@ -135,7 +140,7 @@ export default function SellDialog({ holding, accountId, onComplete, onClose }: 
           disabled={!isValid || loading}
           className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded disabled:opacity-50"
         >
-          {loading ? "Selling..." : `Sell ${qty} Share${qty !== 1 ? "s" : ""}`}
+          {loading ? "Selling..." : `Sell ${qty.toFixed(2)} Share${qty !== 1 ? "s" : ""}`}
         </button>
       </form>
     </div>
