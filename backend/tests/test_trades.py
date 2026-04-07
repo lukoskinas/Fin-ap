@@ -195,3 +195,107 @@ def test_sell_all_then_rebuy_fresh_cost_basis(client):
     h = resp.json()["holdings"][0]
     assert h["quantity"] == 5
     assert float(h["avg_cost_basis"]) == 182.50
+
+
+def test_buy_fractional_shares(client):
+    """Buy 0.50 shares and verify trade record and holding."""
+    account_id = _create_account(client)
+    resp = client.post("/api/trades", json={
+        "account_id": account_id,
+        "symbol": "AAPL",
+        "side": "BUY",
+        "quantity": 0.50,
+    })
+    assert resp.status_code == 201
+    data = resp.json()
+    assert data["quantity"] == 0.50
+    assert float(data["price_per_share"]) == 182.50
+    assert float(data["total_cost"]) == 91.25  # 182.50 * 0.50
+
+    # Verify holding
+    resp = client.get("/api/portfolio", params={"account_id": account_id})
+    holdings = resp.json()["holdings"]
+    assert len(holdings) == 1
+    assert holdings[0]["quantity"] == 0.50
+
+
+def test_buy_by_dollar_amount(client):
+    """Buy $100 of AAPL at $182.50 -> truncate(100/182.50, 2) = 0.54 shares."""
+    account_id = _create_account(client)
+    resp = client.post("/api/trades", json={
+        "account_id": account_id,
+        "symbol": "AAPL",
+        "side": "BUY",
+        "amount": 100,
+    })
+    assert resp.status_code == 201
+    data = resp.json()
+    # 100 / 182.50 = 0.5479... truncated to 0.54
+    assert data["quantity"] == 0.54
+    assert float(data["amount"]) == 100.0
+    # total_cost = 182.50 * 0.54 = 98.55
+    assert float(data["total_cost"]) == 98.55
+
+
+def test_sell_fractional_shares(client):
+    """Sell 0.25 shares from a fractional holding."""
+    account_id = _create_account(client, balance=10000)
+    # Buy 0.50 shares
+    client.post("/api/trades", json={
+        "account_id": account_id, "symbol": "AAPL", "side": "BUY", "quantity": 0.50,
+    })
+    # Sell 0.25 shares
+    resp = client.post("/api/trades", json={
+        "account_id": account_id, "symbol": "AAPL", "side": "SELL", "quantity": 0.25,
+    })
+    assert resp.status_code == 201
+    assert resp.json()["quantity"] == 0.25
+
+    # Verify holding updated
+    resp = client.get("/api/portfolio", params={"account_id": account_id})
+    holdings = resp.json()["holdings"]
+    assert len(holdings) == 1
+    assert holdings[0]["quantity"] == 0.25
+
+    # Verify balance: started 10000, bought 0.50*182.50=91.25, sold 0.25*182.50=45.625 -> 45.62 (Numeric truncation)
+    account = client.get(f"/api/accounts/{account_id}").json()
+    expected_balance = 10000 - 91.25 + 45.625
+    assert abs(float(account["balance"]) - expected_balance) < 0.01
+
+
+def test_reject_both_quantity_and_amount(client):
+    """Providing both quantity and amount should return 422."""
+    account_id = _create_account(client)
+    resp = client.post("/api/trades", json={
+        "account_id": account_id,
+        "symbol": "AAPL",
+        "side": "BUY",
+        "quantity": 1,
+        "amount": 100,
+    })
+    assert resp.status_code == 422
+
+
+def test_reject_neither_quantity_nor_amount(client):
+    """Providing neither quantity nor amount should return 422."""
+    account_id = _create_account(client)
+    resp = client.post("/api/trades", json={
+        "account_id": account_id,
+        "symbol": "AAPL",
+        "side": "BUY",
+    })
+    assert resp.status_code == 422
+
+
+def test_reject_amount_too_small(client):
+    """Dollar amount too small to buy 0.01 shares should return 400."""
+    account_id = _create_account(client)
+    # AAPL is $182.50, so 0.01 shares = $1.825. $1 would give 0.005 -> truncated to 0.00
+    resp = client.post("/api/trades", json={
+        "account_id": account_id,
+        "symbol": "AAPL",
+        "side": "BUY",
+        "amount": 1,
+    })
+    assert resp.status_code == 400
+    assert "too small" in resp.json()["detail"].lower()
