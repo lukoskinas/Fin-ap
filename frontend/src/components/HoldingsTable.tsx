@@ -50,7 +50,7 @@ export default function HoldingsTable({ accountId, onHoldingClick }: Props) {
                 onClick={onHoldingClick ? () => onHoldingClick(h) : undefined}
               >
                 <td className="px-4 py-2 font-bold text-blue-400">{h.symbol}</td>
-                <td className="px-4 py-2">{h.quantity}</td>
+                <td className="px-4 py-2">{h.quantity.toFixed(2)}</td>
                 <td className="px-4 py-2">${h.avg_cost_basis.toFixed(2)}</td>
                 <td className="px-4 py-2">${h.current_price.toFixed(2)}</td>
                 <td className="px-4 py-2">${h.market_value.toFixed(2)}</td>
