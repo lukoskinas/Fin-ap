@@ -53,9 +53,10 @@ class Trade(Base):
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id"))
     symbol: Mapped[str] = mapped_column(String(20))
     side: Mapped[TradeSide] = mapped_column(Enum(TradeSide))
-    quantity: Mapped[int] = mapped_column(Integer)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     price_per_share: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     total_cost: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     account: Mapped["Account"] = relationship(back_populates="trades")
@@ -67,7 +68,7 @@ class Holding(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id"))
     symbol: Mapped[str] = mapped_column(String(20))
-    quantity: Mapped[int] = mapped_column(Integer)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     avg_cost_basis: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
