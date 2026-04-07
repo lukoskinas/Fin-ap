@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 # --- Account ---
@@ -49,7 +49,16 @@ class TradeCreate(BaseModel):
     account_id: uuid.UUID
     symbol: str = Field(min_length=1, max_length=20)
     side: str = Field(pattern="^(BUY|SELL)$")
-    quantity: int = Field(gt=0)
+    quantity: Decimal | None = Field(default=None, gt=0)
+    amount: Decimal | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def exactly_one_of_quantity_or_amount(self):
+        if self.quantity is not None and self.amount is not None:
+            raise ValueError("Provide exactly one of quantity or amount, not both")
+        if self.quantity is None and self.amount is None:
+            raise ValueError("Provide exactly one of quantity or amount")
+        return self
 
 
 class TradeResponse(BaseModel):
@@ -57,9 +66,10 @@ class TradeResponse(BaseModel):
     account_id: uuid.UUID
     symbol: str
     side: str
-    quantity: int
+    quantity: float
     price_per_share: float
     total_cost: float
+    amount: float | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True, "use_enum_values": True}
@@ -75,7 +85,7 @@ class TradeListResponse(BaseModel):
 
 class HoldingResponse(BaseModel):
     symbol: str
-    quantity: int
+    quantity: float
     avg_cost_basis: float
     current_price: float
     market_value: float
