@@ -1,5 +1,5 @@
 import uuid
-from decimal import Decimal
+from decimal import Decimal, ROUND_DOWN
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -11,6 +11,11 @@ from app.models import Account, Holding, Trade, TradeSide
 from app.schemas import TradeCreate, TradeListResponse, TradeResponse
 
 router = APIRouter(prefix="/api/trades", tags=["trades"])
+
+
+def truncate_decimal(value: Decimal, places: int = 2) -> Decimal:
+    quantize_str = Decimal(10) ** -places
+    return value.quantize(quantize_str, rounding=ROUND_DOWN)
 
 
 @router.post("", response_model=TradeResponse, status_code=201)
@@ -28,7 +33,18 @@ def place_trade(
     if price is None:
         raise HTTPException(status_code=404, detail="Symbol not found")
 
-    total_cost = price * body.quantity
+    # Resolve quantity from dollar amount if needed
+    if body.amount is not None:
+        quantity = truncate_decimal(body.amount / price)
+        if quantity < Decimal("0.01"):
+            raise HTTPException(
+                status_code=400,
+                detail="Amount too small to buy minimum 0.01 shares",
+            )
+    else:
+        quantity = body.quantity
+
+    total_cost = price * quantity
     side = TradeSide(body.side)
 
     if side == TradeSide.BUY:
@@ -45,16 +61,16 @@ def place_trade(
             .first()
         )
         if holding:
-            total_shares = holding.quantity + body.quantity
+            total_shares = holding.quantity + quantity
             holding.avg_cost_basis = (
-                (holding.avg_cost_basis * holding.quantity) + (price * body.quantity)
+                (holding.avg_cost_basis * holding.quantity) + (price * quantity)
             ) / total_shares
             holding.quantity = total_shares
         else:
             holding = Holding(
                 account_id=account.id,
                 symbol=symbol,
-                quantity=body.quantity,
+                quantity=quantity,
                 avg_cost_basis=price,
             )
             db.add(holding)
@@ -65,14 +81,14 @@ def place_trade(
             .filter(Holding.account_id == account.id, Holding.symbol == symbol)
             .first()
         )
-        if not holding or holding.quantity < body.quantity:
+        if not holding or holding.quantity < quantity:
             current = holding.quantity if holding else 0
             raise HTTPException(
                 status_code=400,
                 detail=f"Insufficient shares. Currently holding {current} shares of {symbol}",
             )
         account.balance += total_cost
-        holding.quantity -= body.quantity
+        holding.quantity -= quantity
         if holding.quantity == 0:
             db.delete(holding)
 
@@ -80,9 +96,10 @@ def place_trade(
         account_id=account.id,
         symbol=symbol,
         side=side,
-        quantity=body.quantity,
+        quantity=quantity,
         price_per_share=price,
         total_cost=total_cost,
+        amount=body.amount,
     )
     db.add(trade)
     db.commit()
