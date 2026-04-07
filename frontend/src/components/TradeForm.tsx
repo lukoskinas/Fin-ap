@@ -14,7 +14,8 @@ export default function TradeForm({ accountId, onTradeComplete }: Props) {
   const [selectedSymbol, setSelectedSymbol] = useState("");
   const [quote, setQuote] = useState<StockQuote | null>(null);
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
-  const [quantity, setQuantity] = useState("1");
+  const [orderMode, setOrderMode] = useState<"shares" | "dollars">("shares");
+  const [inputValue, setInputValue] = useState("1");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -36,18 +37,28 @@ export default function TradeForm({ accountId, onTradeComplete }: Props) {
     stocks.quote(symbol).then(setQuote).catch(() => setQuote(null));
   }
 
+  function truncateToTwo(n: number): number {
+    return Math.trunc(n * 100) / 100;
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedSymbol || !quote) return;
     setError("");
     setLoading(true);
     try {
-      await trades.place(accountId, selectedSymbol, side, parseInt(quantity));
+      const parsed = parseFloat(inputValue);
+      if (isNaN(parsed) || parsed <= 0) return;
+      const opts =
+        orderMode === "shares"
+          ? { quantity: parsed }
+          : { amount: parsed };
+      await trades.place(accountId, selectedSymbol, side, opts);
       onTradeComplete();
       setSelectedSymbol("");
       setQuery("");
       setQuote(null);
-      setQuantity("1");
+      setInputValue("1");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Trade failed");
     } finally {
@@ -55,7 +66,17 @@ export default function TradeForm({ accountId, onTradeComplete }: Props) {
     }
   }
 
-  const estimatedTotal = quote ? quote.price * parseInt(quantity || "0") : 0;
+  const parsedInput = parseFloat(inputValue || "0");
+  const estimatedShares =
+    orderMode === "dollars" && quote && quote.price > 0
+      ? truncateToTwo(parsedInput / quote.price)
+      : null;
+  const estimatedTotal =
+    quote
+      ? orderMode === "shares"
+        ? quote.price * parsedInput
+        : quote.price * (estimatedShares ?? 0)
+      : 0;
 
   return (
     <form onSubmit={handleSubmit} className="bg-gray-950 border-l border-gray-800 p-5 w-72 shrink-0">
@@ -119,12 +140,43 @@ export default function TradeForm({ accountId, onTradeComplete }: Props) {
       </div>
 
       <div className="mb-3">
-        <label className="block text-xs text-gray-500 uppercase mb-1">Quantity</label>
+        <label className="block text-xs text-gray-500 uppercase mb-1">Order Type</label>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => { setOrderMode("shares"); setInputValue("1"); }}
+            className={`flex-1 py-2 rounded text-sm font-bold ${
+              orderMode === "shares"
+                ? "bg-blue-900 border border-blue-500 text-blue-400"
+                : "bg-gray-800 border border-gray-600 text-gray-400"
+            }`}
+          >
+            Shares
+          </button>
+          <button
+            type="button"
+            onClick={() => { setOrderMode("dollars"); setInputValue("100"); }}
+            className={`flex-1 py-2 rounded text-sm font-bold ${
+              orderMode === "dollars"
+                ? "bg-blue-900 border border-blue-500 text-blue-400"
+                : "bg-gray-800 border border-gray-600 text-gray-400"
+            }`}
+          >
+            Dollars
+          </button>
+        </div>
+      </div>
+
+      <div className="mb-3">
+        <label className="block text-xs text-gray-500 uppercase mb-1">
+          {orderMode === "shares" ? "Quantity" : "Amount ($)"}
+        </label>
         <input
           type="number"
-          value={quantity}
-          onChange={(e) => setQuantity(e.target.value)}
-          min="1"
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          min="0.01"
+          step="0.01"
           className="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-white"
         />
       </div>
@@ -135,6 +187,12 @@ export default function TradeForm({ accountId, onTradeComplete }: Props) {
             <span>Price</span>
             <span className="text-white">${quote.price.toFixed(2)}</span>
           </div>
+          {estimatedShares !== null && (
+            <div className="flex justify-between text-gray-400 mt-1">
+              <span>Est. Shares</span>
+              <span className="text-white">{estimatedShares.toFixed(2)}</span>
+            </div>
+          )}
           <div className="flex justify-between font-bold mt-1">
             <span>Est. Total</span>
             <span className="text-white">${estimatedTotal.toFixed(2)}</span>
