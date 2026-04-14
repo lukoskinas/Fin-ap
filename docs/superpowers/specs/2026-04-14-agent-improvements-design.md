@@ -86,11 +86,13 @@ Single user message, flat text dump with raw numbers. No system message.
 {
   "reasoning": "NVDA up 3% today, aligns with momentum strategy. Taking partial profits on AAPL after 12% gain.",
   "trades": [
-    {"side": "BUY", "symbol": "NVDA", "quantity": 5},
-    {"side": "SELL", "symbol": "AAPL", "quantity": 10}
+    {"side": "BUY", "symbol": "NVDA", "amount": 500},
+    {"side": "SELL", "symbol": "AAPL", "quantity": 2.5}
   ]
 }
 ```
+
+Each trade specifies **either** `quantity` (fractional shares, e.g. 2.5) **or** `amount` (dollar amount, e.g. 500). The backend resolves dollar amounts into fractional shares automatically. This is especially useful for buys — the LLM can think in dollar terms ("invest $500 in NVDA") without needing to calculate share counts from prices. For sells, `quantity` is more natural ("sell 2.5 shares of AAPL").
 
 The `reasoning` field is optional — if the LLM omits it, the agent logs an empty string. It is not used for trade decisions. It serves debugging now and becomes the data source for the future trade journal.
 
@@ -177,16 +179,16 @@ JSONL — one JSON object per line, appended each time `think()` runs.
 ```json
 {
   "timestamp": "2026-04-14T15:30:00Z",
-  "reasoning": "NVDA momentum strong, buying. Taking profits on AAPL.",
+  "reasoning": "NVDA momentum strong, buying $500 worth. Taking partial profits on AAPL.",
   "proposals": [
-    {"side": "BUY", "symbol": "NVDA", "quantity": 5},
-    {"side": "SELL", "symbol": "AAPL", "quantity": 10}
+    {"side": "BUY", "symbol": "NVDA", "amount": 500},
+    {"side": "SELL", "symbol": "AAPL", "quantity": 2.5}
   ],
   "executed": [
-    {"side": "BUY", "symbol": "NVDA", "quantity": 5, "price": 142.50}
+    {"side": "BUY", "symbol": "NVDA", "amount": 500, "price": 142.50, "quantity_filled": 3.50}
   ],
   "rejected": [
-    {"side": "SELL", "symbol": "AAPL", "quantity": 10, "reason": "Cooldown: last AAPL trade was 120s ago"}
+    {"side": "SELL", "symbol": "AAPL", "quantity": 2.5, "reason": "Cooldown: last AAPL trade was 120s ago"}
   ],
   "failed": [],
   "portfolio_snapshot": {
@@ -213,8 +215,8 @@ JSONL — one JSON object per line, appended each time `think()` runs.
 | `ollama_client.py` | Accept `system` + `user` messages instead of single prompt string. |
 | `prompt_builder.py` | Rewrite: separate system/user content, add discovery section, richer holdings context, strategy injection. |
 | `trader.py` | Split `tick()` into `poll()` and `think()`. Add discovery cooldown tracking, tick logging, reasoning extraction. |
-| `api_client.py` | Add `get_profile(symbol)` method. |
-| `parser.py` | Extract `reasoning` field from LLM response alongside trades. |
+| `api_client.py` | Add `get_profile(symbol)` method. Update `place_trade()` to accept fractional `quantity` (Decimal/float) or `amount` (dollar amount), passing exactly one to the backend. |
+| `parser.py` | Extract `reasoning` field from LLM response. Parse trades with either `quantity` (fractional float) or `amount` (dollar float). `TradeProposal` gains optional `quantity: float | None` and `amount: float | None` fields (exactly one set). |
 | `loop.py` | Call `poll()` every tick, `think()` only on LLM cooldown. |
 | `__main__.py` | Load strategy file at startup, pass to trader. |
 
