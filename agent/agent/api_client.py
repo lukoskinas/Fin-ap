@@ -57,15 +57,32 @@ class ApiClient:
             raise ApiError(f"Failed to get trades: {resp.text}", resp.status_code)
         return resp.json()["trades"]
 
-    def place_trade(self, side: str, symbol: str, quantity: int) -> dict:
+    def get_profile(self, symbol: str) -> dict | None:
+        resp = requests.get(
+            f"{self._base_url}/stocks/{symbol}/profile",
+            timeout=self._timeout,
+        )
+        if resp.status_code == 404:
+            return None
+        if resp.status_code != 200:
+            raise ApiError(f"Failed to get profile for {symbol}: {resp.text}", resp.status_code)
+        return resp.json()
+
+    def place_trade(self, side: str, symbol: str, *,
+                    quantity: float | None = None, amount: float | None = None) -> dict:
+        body = {
+            "account_id": self._account_id,
+            "symbol": symbol,
+            "side": side,
+        }
+        if quantity is not None:
+            body["quantity"] = quantity
+        if amount is not None:
+            body["amount"] = amount
+
         resp = requests.post(
             f"{self._base_url}/trades",
-            json={
-                "account_id": self._account_id,
-                "symbol": symbol,
-                "side": side,
-                "quantity": quantity,
-            },
+            json=body,
             timeout=self._timeout,
         )
         if resp.status_code not in (200, 201):
