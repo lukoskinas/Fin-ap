@@ -5,20 +5,46 @@ A fake (paper) trading system with a reusable REST API and proof-of-concept web 
 ## Quick Start
 
 ### Prerequisites
-- Python 3.12+
-- Node.js 18+
-- Docker (for PostgreSQL)
+- Docker and Docker Compose
 - [Finnhub API key](https://finnhub.io/) (free tier)
+- [Ollama](https://ollama.com/) with `mistral-nemo` model (for the trading agent)
 
 ### Setup
 
 ```bash
-# Start PostgreSQL
+# Configure frontend API URL
+cd frontend
+cp .env.local.example .env.local
+# Edit .env.local if accessing from another device on your network
+
+# Start all services (DB + backend + frontend + agent)
 docker compose up -d
 
-#Stop PostgresSQL
-docker compose down
+# Rebuild after code changes
+docker compose up -d --build
 
+# Stop all services
+docker compose down
+```
+
+Open http://localhost:3001 for the web UI.
+Open http://localhost:8000/docs for the API documentation.
+
+### LLM Trading Agent
+
+The agent runs as a Docker Compose service alongside the other services. It uses a local Ollama LLM to make autonomous trading decisions every 30 minutes.
+
+```bash
+docker compose logs -f agent    # Watch agent trades
+docker compose stop agent       # Stop the agent (other services stay up)
+docker compose start agent      # Restart the agent
+```
+
+Agent configuration is set via environment variables in `docker-compose.yml`. See `agent/.env.example` for all available options.
+
+### Local dev (without Docker, for tests/debugging)
+
+```bash
 # Backend
 cd backend
 pip install -e ".[dev]"
@@ -29,12 +55,8 @@ uvicorn app.main:app --reload --port 8000
 # Frontend (separate terminal)
 cd frontend
 npm install
-cp .env.local.example .env.local
 npm run dev
 ```
-
-Open http://localhost:3000 for the web UI.
-Open http://localhost:8000/docs for the API documentation.
 
 ## API
 

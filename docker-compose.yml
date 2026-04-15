@@ -20,9 +20,40 @@ services:
       DATABASE_URL: postgresql://finap:finap@db:5432/finap
       FINNHUB_API_KEY: ${FINNHUB_API_KEY:-d6tmbm9r01qhkb44oj20d6tmbm9r01qhkb44oj2g}
       PRICE_CACHE_TTL_SECONDS: 60
-      CORS_ORIGINS: http://localhost:3000,http://localhost:3001
+      CORS_ORIGINS: http://localhost:3000,http://localhost:3001,http://10.0.0.187:3001
     depends_on:
       - db
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - backend
+
+  agent:
+    build: ./agent
+    restart: unless-stopped
+    environment:
+      API_BASE_URL: http://backend:8000/api
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      ACCOUNT_ID: 639874ad-8433-434d-b5bb-ddd8d0a55945
+      OLLAMA_MODEL: mistral-nemo:latest
+      OLLAMA_TEMPERATURE: "0.3"
+      OLLAMA_TIMEOUT: "120"
+      TICK_INTERVAL: "1800"
+      WATCHLIST: AAPL,MSFT,GOOGL,NVDA,AMZN
+      RECENT_TRADES_LIMIT: "10"
+      LOG_LEVEL: INFO
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - backend
 
 volumes:
   pgdata:

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { trades, Holding } from "@/lib/api";
+import { fmt } from "@/lib/format";
 
 interface Props {
   holding: Holding;
@@ -66,20 +67,20 @@ export default function SellDialog({ holding, accountId, onComplete, onClose }: 
         <div className="grid grid-cols-2 gap-3 bg-gray-800 rounded-lg p-3 mb-4 text-sm">
           <div>
             <span className="text-gray-400 text-xs">Shares owned</span>
-            <div className="text-white font-bold">{holding.quantity.toFixed(2)}</div>
+            <div className="text-white font-bold">{fmt(holding.quantity)}</div>
           </div>
           <div className="text-right">
             <span className="text-gray-400 text-xs">Avg cost basis</span>
-            <div className="text-white font-bold">${holding.avg_cost_basis.toFixed(2)}</div>
+            <div className="text-white font-bold">${fmt(holding.avg_cost_basis)}</div>
           </div>
           <div>
             <span className="text-gray-400 text-xs">Current price</span>
-            <div className="text-white font-bold">${holding.current_price.toFixed(2)}</div>
+            <div className="text-white font-bold">${fmt(holding.current_price)}</div>
           </div>
           <div className="text-right">
             <span className="text-gray-400 text-xs">Unrealized P/L</span>
             <div className={`font-bold ${pnlColor}`}>
-              {holding.unrealized_pnl >= 0 ? "+" : ""}${holding.unrealized_pnl.toFixed(2)}
+              {holding.unrealized_pnl >= 0 ? "+" : ""}${fmt(holding.unrealized_pnl)}
             </div>
           </div>
         </div>
@@ -123,12 +124,12 @@ export default function SellDialog({ holding, accountId, onComplete, onClose }: 
         <div className="bg-gray-800 rounded-lg p-3 mb-4 text-sm">
           <div className="flex justify-between mb-1">
             <span className="text-gray-400">Estimated proceeds</span>
-            <span className="text-white font-bold">${estimatedProceeds.toFixed(2)}</span>
+            <span className="text-white font-bold">${fmt(estimatedProceeds)}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-gray-400">Realized P/L</span>
             <span className={`font-bold ${realizedPnlColor}`}>
-              {realizedPnl >= 0 ? "+" : ""}${realizedPnl.toFixed(2)}
+              {realizedPnl >= 0 ? "+" : ""}${fmt(realizedPnl)}
             </span>
           </div>
         </div>
@@ -140,7 +141,7 @@ export default function SellDialog({ holding, accountId, onComplete, onClose }: 
           disabled={!isValid || loading}
           className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded disabled:opacity-50"
         >
-          {loading ? "Selling..." : `Sell ${qty.toFixed(2)} Share${qty !== 1 ? "s" : ""}`}
+          {loading ? "Selling..." : `Sell ${fmt(qty)} Share${qty !== 1 ? "s" : ""}`}
         </button>
       </form>
     </div>

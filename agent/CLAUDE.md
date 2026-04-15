@@ -8,6 +8,13 @@ Interacts with the backend exclusively via HTTP API — just another client.
 ## Commands
 
 ```bash
+# Docker (recommended — runs as a Compose service)
+docker compose up -d agent             # Start agent service
+docker compose stop agent              # Stop agent (other services stay up)
+docker compose start agent             # Restart agent
+docker compose logs -f agent           # Tail agent logs
+
+# Local dev (for tests or debugging)
 cd agent
 pip install -r requirements.txt        # Install dependencies
 python -m agent                        # Run the agent

@@ -19,6 +19,7 @@ app = FastAPI(title="Fin-ap", description="Fake trading API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins.split(","),
+    allow_origin_regex=r"^http://10\.0\.0\.\d+:\d+$",
     allow_methods=["*"],
     allow_headers=["*"],
 )

@@ -8,12 +8,16 @@ Fin-ap is a paper trading system with a Python/FastAPI backend and Next.js front
 
 ## Commands
 
-### Docker (database + backend)
+### Docker (all services)
 ```bash
-docker compose up -d                    # Start all services (DB + backend)
-docker compose up -d --build            # Rebuild after backend code changes
+docker compose up -d                    # Start all services (DB + backend + frontend + agent)
+docker compose up -d --build            # Rebuild after code changes
 docker compose down                     # Stop all services
 docker compose logs -f backend          # Tail backend logs
+docker compose logs -f frontend         # Tail frontend logs
+docker compose logs -f agent            # Tail agent logs
+docker compose stop agent               # Stop agent only (other services stay up)
+docker compose start agent              # Restart agent
 docker compose exec db psql -U finap -c "CREATE DATABASE finap_test;"  # One-time test DB setup
 ```
 
@@ -27,36 +31,53 @@ pytest -v tests/test_trades.py             # Run single test file
 pytest -v tests/test_trades.py::test_buy   # Run single test
 ```
 
-### Frontend
+### Frontend (local dev — alternative to Docker)
 ```bash
 cd frontend
 npm install
-npm run dev       # Dev server at http://localhost:3000
+npm run dev       # Dev server at http://localhost:3001
 npm run build     # Production build
 ```
+
+### Ports
+| Service            | Port | Notes                        |
+|--------------------|------|------------------------------|
+| Frontend (Next.js) | 3001 | Docker Compose or `npm run dev` |
+| Backend (FastAPI)  | 8000 | Docker Compose or `uvicorn`  |
+| PostgreSQL         | 5432 | Docker Compose               |
+| Ollama WebUI       | 3000 | External — not part of Fin-ap|
 
 ### Environment Files
 - `backend/.env` — requires `FINNHUB_API_KEY` (copy from `.env.example`); only used for local dev/tests
 - `frontend/.env.local` — sets `NEXT_PUBLIC_API_URL` (copy from `.env.local.example`)
-- `docker-compose.yml` — backend env vars (DATABASE_URL, FINNHUB_API_KEY, etc.) are set inline; DB connection uses `db` hostname for container networking
+- `agent/.env` — agent config (account ID, model, watchlist, etc.); only used for local dev/tests
+- `docker-compose.yml` — backend and agent env vars are set inline; DB connection uses `db` hostname for container networking
 
 ## Architecture
 
-**Monorepo** with two independent apps sharing a PostgreSQL 16 database. The database and backend run as Docker Compose services (`docker-compose.yml`) with `restart: unless-stopped` so they persist across terminal closures and reboots.
+**Monorepo** with three independent apps sharing a PostgreSQL 16 database. All four services (database, backend, frontend, agent) run as Docker Compose services (`docker-compose.yml`) with `restart: unless-stopped` so they persist across terminal closures and reboots.
 
 ### Backend (`backend/` — Dockerized via `backend/Dockerfile`)
 - **FastAPI** with SQLAlchemy ORM, Pydantic schemas, and dependency injection
 - **Four routers**: `accounts`, `stocks`, `trades`, `portfolio` — all under `/api/`
 - **Finnhub integration** (`app/finnhub_client.py`): wraps finnhub-python with a `PriceCache` model for TTL-based caching to minimize API calls
-- **Trade execution** (`app/routers/trades.py`): fetches live price, validates balance/shares, updates holdings with weighted average cost basis, records trade, adjusts account balance
+- **Trade execution** (`app/routers/trades.py`): fetches live price, validates balance/shares, updates holdings with weighted average cost basis, records trade, adjusts account balance; supports fractional shares and dollar-amount orders
 - **Tests** use a real PostgreSQL test database (`finap_test`) with a `MockFinnhubClient` that returns fixed prices for AAPL/MSFT — no real API calls in tests
 
-### Frontend (`frontend/`)
+### Frontend (`frontend/` — Dockerized via `frontend/Dockerfile`)
 - **Next.js 16** with React 19, TypeScript, Tailwind CSS v4
 - **Important**: This Next.js version has breaking changes from training data. Read `node_modules/next/dist/docs/` before modifying Next.js-specific code (routing, APIs, etc.)
 - **State**: React Context (`AccountContext`) manages selected account ID globally
-- **API client** (`src/lib/api.ts`): typed fetch wrapper connecting to the backend
+- **API client** (`src/lib/api.ts`): typed fetch wrapper connecting to the backend; parses both string and array validation errors
+- **Formatting** (`src/lib/format.ts`): `fmt()` utility for consistent number display across all components
 - **Path alias**: `@/*` maps to `./src/*`
+
+### Agent (`agent/` — Dockerized via `agent/Dockerfile`)
+- **Autonomous LLM trader** using local Ollama (mistral-nemo) to make buy/sell decisions
+- **Tick loop**: fetches portfolio + quotes → builds prompt → LLM proposes trades → guardrails validate → executes via backend API
+- **Configurable**: watchlist, tick interval (default 30min), guardrails (max trade value, position limits, etc.)
+- **Can be stopped/started independently**: `docker compose stop agent` / `docker compose start agent`
+- Connects to backend via Docker network (`http://backend:8000/api`) and Ollama on the host (`host.docker.internal:11434`)
 
 ### Key Data Flow
 Account selection (Nav) → Context provides account ID → Pages fetch data via API client → Backend queries DB + Finnhub → Returns computed P/L

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { stocks, trades, StockSearchResult, StockQuote } from "@/lib/api";
+import { fmt } from "@/lib/format";
 
 interface Props {
   accountId: string;
@@ -185,17 +186,17 @@ export default function TradeForm({ accountId, onTradeComplete }: Props) {
         <div className="mb-4 bg-gray-800 rounded p-3 text-sm">
           <div className="flex justify-between text-gray-400">
             <span>Price</span>
-            <span className="text-white">${quote.price.toFixed(2)}</span>
+            <span className="text-white">${fmt(quote.price)}</span>
           </div>
           {estimatedShares !== null && (
             <div className="flex justify-between text-gray-400 mt-1">
               <span>Est. Shares</span>
-              <span className="text-white">{estimatedShares.toFixed(2)}</span>
+              <span className="text-white">{fmt(estimatedShares)}</span>
             </div>
           )}
           <div className="flex justify-between font-bold mt-1">
             <span>Est. Total</span>
-            <span className="text-white">${estimatedTotal.toFixed(2)}</span>
+            <span className="text-white">${fmt(estimatedTotal)}</span>
           </div>
         </div>
       )}

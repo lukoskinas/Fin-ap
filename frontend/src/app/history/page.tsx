@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { trades as tradesApi, Trade } from "@/lib/api";
 import { useAccount } from "@/lib/AccountContext";
+import { fmt } from "@/lib/format";
 
 export default function HistoryPage() {
   const { accountId } = useAccount();
@@ -58,8 +59,8 @@ export default function HistoryPage() {
                       {t.side}
                     </td>
                     <td className="px-4 py-2">{t.quantity}</td>
-                    <td className="px-4 py-2">${t.price_per_share.toFixed(2)}</td>
-                    <td className="px-4 py-2">${t.total_cost.toFixed(2)}</td>
+                    <td className="px-4 py-2">${fmt(t.price_per_share)}</td>
+                    <td className="px-4 py-2">${fmt(t.total_cost)}</td>
                   </tr>
                 ))}
               </tbody>
