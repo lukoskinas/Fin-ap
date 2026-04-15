@@ -39,6 +39,9 @@ services:
   agent:
     build: ./agent
     restart: unless-stopped
+    volumes:
+      - ./agent/strategy.md:/app/strategy.md
+      - ./agent/logs:/app/logs
     environment:
       API_BASE_URL: http://backend:8000/api
       OLLAMA_BASE_URL: http://host.docker.internal:11434

@@ -88,5 +88,5 @@ def load_config() -> Config:
         discovery_symbols=discovery_symbols,
         discovery_interval=int(os.environ.get("DISCOVERY_INTERVAL", "900")),
         discovery_min_change=float(os.environ.get("DISCOVERY_MIN_CHANGE", "1.0")),
-        trades_log_file=os.environ.get("TRADES_LOG_FILE", "trades_agent.log"),
+        trades_log_file=os.environ.get("TRADES_LOG_FILE", "logs/trades_agent.log"),
     )
