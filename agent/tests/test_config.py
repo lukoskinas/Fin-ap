@@ -14,7 +14,7 @@ def _env(**overrides):
         "OLLAMA_MODEL": "mistral-nemo:latest",
         "OLLAMA_TEMPERATURE": "0.3",
         "OLLAMA_TIMEOUT": "120",
-        "TICK_INTERVAL": "300",
+        "TICK_INTERVAL": "120",
         "WATCHLIST": "AAPL,MSFT,GOOGL",
         "RECENT_TRADES_LIMIT": "10",
         "LOG_LEVEL": "INFO",
@@ -33,7 +33,7 @@ class TestConfig:
             assert cfg.account_id == "550e8400-e29b-41d4-a716-446655440000"
             assert cfg.ollama_model == "mistral-nemo:latest"
             assert cfg.ollama_temperature == 0.3
-            assert cfg.tick_interval == 300
+            assert cfg.tick_interval == 120
             assert cfg.watchlist == ["AAPL", "MSFT", "GOOGL"]
             assert cfg.recent_trades_limit == 10
 
@@ -73,3 +73,41 @@ class TestConfig:
             assert cfg.max_position_percent == 30.0
             assert cfg.min_cash_reserve_percent == 20.0
             assert cfg.trade_cooldown_seconds == 3600
+
+    def test_new_defaults(self):
+        with patch.dict(os.environ, _env(), clear=False):
+            cfg = load_config()
+            assert cfg.strategy_file == "strategy.md"
+            assert cfg.llm_cooldown == 900
+            assert cfg.discovery_symbols == []
+            assert cfg.discovery_interval == 900
+            assert cfg.discovery_min_change == 1.0
+            assert cfg.trades_log_file == "trades_agent.log"
+
+    def test_new_fields_parsed_when_set(self):
+        env = _env(
+            STRATEGY_FILE="my_strategy.md",
+            LLM_COOLDOWN="600",
+            DISCOVERY_SYMBOLS="TSLA,META,NFLX",
+            DISCOVERY_INTERVAL="1800",
+            DISCOVERY_MIN_CHANGE="2.5",
+            TRADES_LOG_FILE="my_trades.log",
+        )
+        with patch.dict(os.environ, env, clear=False):
+            cfg = load_config()
+            assert cfg.strategy_file == "my_strategy.md"
+            assert cfg.llm_cooldown == 600
+            assert cfg.discovery_symbols == ["TSLA", "META", "NFLX"]
+            assert cfg.discovery_interval == 1800
+            assert cfg.discovery_min_change == 2.5
+            assert cfg.trades_log_file == "my_trades.log"
+
+    def test_empty_discovery_symbols_returns_empty_list(self):
+        with patch.dict(os.environ, _env(DISCOVERY_SYMBOLS=""), clear=False):
+            cfg = load_config()
+            assert cfg.discovery_symbols == []
+
+    def test_tick_interval_default_changed(self):
+        with patch.dict(os.environ, _env(), clear=False):
+            cfg = load_config()
+            assert cfg.tick_interval == 120
