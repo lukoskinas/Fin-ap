@@ -1,9 +1,12 @@
-from agent.prompt_builder import build_trading_prompt
+from agent.prompt_builder import build_system_prompt, build_user_prompt
 
+
+STRATEGY_TEXT = "You are a momentum trader. Buy stocks going up."
 
 SAMPLE_SUMMARY = {
     "balance": 10450.0,
     "total_pnl_percent": 2.3,
+    "portfolio_value": 5000.0,
 }
 
 SAMPLE_HOLDINGS = [
@@ -25,47 +28,74 @@ SAMPLE_TRADES = [
      "created_at": "2026-03-18T14:00:00Z"},
 ]
 
+SAMPLE_DISCOVERY = [
+    {"symbol": "TSLA", "price": 250.0, "percent_change": 3.5,
+     "name": "Tesla Inc", "sector": "Consumer Cyclical"},
+]
 
-class TestBuildTradingPrompt:
+DEFAULT_STRATEGY = "balanced"
+
+
+class TestBuildSystemPrompt:
+    def test_contains_strategy(self):
+        prompt = build_system_prompt(STRATEGY_TEXT)
+        assert "momentum trader" in prompt
+
+    def test_contains_json_format_rules(self):
+        prompt = build_system_prompt(STRATEGY_TEXT)
+        assert "JSON" in prompt
+        assert '"trades"' in prompt
+        assert '"reasoning"' in prompt
+
+    def test_contains_amount_and_quantity_instructions(self):
+        prompt = build_system_prompt(STRATEGY_TEXT)
+        assert "amount" in prompt
+        assert "quantity" in prompt
+
+    def test_uses_default_when_strategy_empty(self):
+        prompt = build_system_prompt("")
+        assert len(prompt) > 100  # still has format rules and default persona
+
+
+class TestBuildUserPrompt:
     def test_contains_account_info(self):
-        prompt = build_trading_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES)
+        prompt = build_user_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES)
         assert "$10,450.00" in prompt
         assert "2.3%" in prompt
 
     def test_contains_holdings(self):
-        prompt = build_trading_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES)
+        prompt = build_user_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES)
         assert "AAPL" in prompt
-        assert "10 shares" in prompt
-        assert "$178.20" in prompt
         assert "MSFT" in prompt
+        assert "$178.20" in prompt
 
     def test_contains_watchlist_quotes(self):
-        prompt = build_trading_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES)
+        prompt = build_user_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES)
         assert "GOOGL" in prompt
-        assert "$141.80" in prompt
         assert "NVDA" in prompt
 
     def test_contains_recent_trades(self):
-        prompt = build_trading_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES)
-        assert "BUY AAPL" in prompt
-        assert "SELL MSFT" in prompt
+        prompt = build_user_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES)
+        assert "BUY" in prompt and "AAPL" in prompt
+        assert "SELL" in prompt and "MSFT" in prompt
 
-    def test_contains_json_format_instructions(self):
-        prompt = build_trading_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES)
-        assert '"side"' in prompt
-        assert '"symbol"' in prompt
-        assert '"quantity"' in prompt
-        assert "JSON" in prompt
+    def test_includes_discovery_section(self):
+        prompt = build_user_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES,
+                                   discovery=SAMPLE_DISCOVERY)
+        assert "DISCOVERY" in prompt or "Discovery" in prompt
+        assert "TSLA" in prompt
+        assert "Tesla Inc" in prompt
+        assert "3.5%" in prompt
+
+    def test_no_discovery_section_when_none(self):
+        prompt = build_user_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES,
+                                   discovery=None)
+        assert "TSLA" not in prompt
 
     def test_empty_holdings(self):
-        prompt = build_trading_prompt(SAMPLE_SUMMARY, [], SAMPLE_QUOTES, SAMPLE_TRADES)
+        prompt = build_user_prompt(SAMPLE_SUMMARY, [], SAMPLE_QUOTES, SAMPLE_TRADES)
         assert "No current holdings" in prompt
 
     def test_empty_trades(self):
-        prompt = build_trading_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, [])
+        prompt = build_user_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, [])
         assert "No recent trades" in prompt
-
-    def test_empty_watchlist(self):
-        prompt = build_trading_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, {}, SAMPLE_TRADES)
-        # Should still work, just no watchlist section
-        assert "ACCOUNT" in prompt

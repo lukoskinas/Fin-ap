@@ -2,26 +2,62 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_STRATEGY = """You are a balanced paper-trading agent. Analyze the market data presented \
+and make careful trading decisions. Diversify positions, manage risk, and aim for steady growth."""
 
-def _format_currency(value: float) -> str:
+
+def _fmt_currency(value: float) -> str:
     return f"${value:,.2f}"
 
 
-def _format_percent(value: float) -> str:
+def _fmt_percent(value: float) -> str:
     sign = "+" if value >= 0 else ""
     return f"{sign}{value:.1f}%"
 
 
-def build_trading_prompt(
+def build_system_prompt(strategy_text: str) -> str:
+    strategy = strategy_text.strip() if strategy_text.strip() else DEFAULT_STRATEGY
+
+    lines = [
+        strategy,
+        "",
+        "OUTPUT FORMAT:",
+        "Respond ONLY with valid JSON. No explanation outside the JSON.",
+        "",
+        '{',
+        '  "reasoning": "Brief explanation of your analysis and decisions",',
+        '  "trades": [',
+        '    {"side": "BUY"|"SELL", "symbol": "...", "quantity": N}',
+        '    or',
+        '    {"side": "BUY"|"SELL", "symbol": "...", "amount": N}',
+        '  ]',
+        '}',
+        "",
+        "TRADE FORMAT:",
+        '- Use "amount" for dollar-amount orders (e.g. {"amount": 500} to invest $500). Best for buys.',
+        '- Use "quantity" for share-count orders (e.g. {"quantity": 2.5} for 2.5 shares). Best for sells.',
+        "- Provide exactly one of quantity or amount per trade, not both.",
+        '- Use an empty array if no trades: {"trades": [], "reasoning": "..."}',
+        "",
+        "CONSTRAINTS:",
+        "- Only trade symbols listed in the market data below.",
+        "- Only trade if you have conviction based on the data and your strategy.",
+    ]
+    return "\n".join(lines)
+
+
+def build_user_prompt(
     summary: dict,
     holdings: list[dict],
     watchlist_quotes: dict[str, dict],
     recent_trades: list[dict],
+    discovery: list[dict] | None = None,
 ) -> str:
+    total_value = summary.get("portfolio_value", 0) + summary["balance"]
     lines = [
-        "You are a stock trading agent. Analyze the market data and decide trades.",
-        "",
-        f"ACCOUNT: {_format_currency(summary['balance'])} cash | Total P&L: {_format_percent(summary['total_pnl_percent'])}",
+        f"ACCOUNT: {_fmt_currency(summary['balance'])} cash"
+        f" | Portfolio value: {_fmt_currency(total_value)}"
+        f" | Total P&L: {_fmt_percent(summary['total_pnl_percent'])}",
         "",
     ]
 
@@ -30,9 +66,9 @@ def build_trading_prompt(
     if holdings:
         for h in holdings:
             lines.append(
-                f"  {h['symbol']}: {h['quantity']} shares @ avg {_format_currency(h['avg_cost_basis'])} "
-                f"| now {_format_currency(h['current_price'])} "
-                f"| P&L: {_format_currency(h['unrealized_pnl'])} ({_format_percent(h['unrealized_pnl_percent'])})"
+                f"  {h['symbol']}: {h['quantity']} shares @ avg {_fmt_currency(h['avg_cost_basis'])}"
+                f" | now {_fmt_currency(h['current_price'])}"
+                f" | P&L: {_fmt_currency(h['unrealized_pnl'])} ({_fmt_percent(h['unrealized_pnl_percent'])})"
             )
     else:
         lines.append("  No current holdings.")
@@ -40,9 +76,23 @@ def build_trading_prompt(
 
     # Watchlist quotes
     if watchlist_quotes:
-        lines.append("WATCHLIST QUOTES:")
+        lines.append("WATCHLIST:")
         for symbol, q in watchlist_quotes.items():
-            lines.append(f"  {symbol}: {_format_currency(q['price'])} ({_format_percent(q['percent_change'])})")
+            lines.append(f"  {symbol}: {_fmt_currency(q['price'])} ({_fmt_percent(q['percent_change'])})")
+        lines.append("")
+
+    # Discovery candidates
+    if discovery:
+        lines.append("DISCOVERY CANDIDATES (new opportunities found by market scan):")
+        for c in discovery:
+            label = c["symbol"]
+            if c.get("name"):
+                label += f" ({c['name']})"
+            if c.get("sector"):
+                label += f" [{c['sector']}]"
+            lines.append(
+                f"  {label}: {_fmt_currency(c['price'])} ({_fmt_percent(c['percent_change'])})"
+            )
         lines.append("")
 
     # Recent trades
@@ -51,25 +101,11 @@ def build_trading_prompt(
         for t in recent_trades:
             date = t["created_at"][:10] if isinstance(t["created_at"], str) else str(t["created_at"])[:10]
             lines.append(
-                f"  {date} {t['side']} {t['symbol']} x{t['quantity']} @ {_format_currency(t['price_per_share'])}"
+                f"  {date} {t['side']} {t['symbol']} x{t['quantity']} @ {_fmt_currency(t['price_per_share'])}"
             )
     else:
         lines.append("  No recent trades.")
-    lines.append("")
-
-    # Rules
-    lines.extend([
-        "RULES:",
-        '- Respond ONLY with valid JSON',
-        '- Format: {"trades": [{"side": "BUY"|"SELL", "symbol": "...", "quantity": N}, ...]}',
-        '- Use an empty array if no trades: {"trades": []}',
-        '- Only trade symbols listed above. Only trade if you have conviction.',
-        '',
-        'Respond with JSON only, no explanation.',
-    ])
 
     prompt = "\n".join(lines)
-    estimated_tokens = len(prompt) // 4  # rough estimate
-    logger.info("[prompt] Prompt built: ~%d tokens (estimated)", estimated_tokens)
-    logger.debug("[prompt] Full prompt:\n%s", prompt)
+    logger.debug("[prompt] User prompt:\n%s", prompt)
     return prompt
