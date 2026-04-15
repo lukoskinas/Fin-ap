@@ -1,12 +1,11 @@
-import os
 from unittest.mock import MagicMock, patch
 import pytest
 
 from agent.trader import Trader
+from agent.api_client import ApiError
 
 
 def _mock_config():
-    """Return a config with no guardrails enabled."""
     cfg = MagicMock()
     cfg.watchlist = ["AAPL", "MSFT", "GOOGL"]
     cfg.recent_trades_limit = 10
@@ -15,6 +14,7 @@ def _mock_config():
     cfg.max_position_percent = None
     cfg.min_cash_reserve_percent = None
     cfg.trade_cooldown_seconds = None
+    cfg.trades_log_file = "/dev/null"
     return cfg
 
 
@@ -50,84 +50,146 @@ def _mock_llm(response_data):
     return llm
 
 
-class TestTraderTick:
-    def test_full_tick_executes_trade(self):
-        api = _mock_api()
-        llm = _mock_llm({"trades": [{"side": "BUY", "symbol": "AAPL", "quantity": 5}]})
-        cfg = _mock_config()
-
-        trader = Trader(api, llm, cfg)
-        result = trader.tick()
-
-        assert result["proposed"] == 1
-        assert result["executed"] == 1
-        api.place_trade.assert_called_once_with("BUY", "AAPL", 5)
-
-    def test_empty_trades_no_execution(self):
+class TestPoll:
+    def test_poll_fetches_data(self):
         api = _mock_api()
         llm = _mock_llm({"trades": []})
         cfg = _mock_config()
+        discovery = MagicMock()
+        discovery.maybe_run.return_value = None
 
-        trader = Trader(api, llm, cfg)
-        result = trader.tick()
+        trader = Trader(api, llm, cfg, strategy_text="test", discovery=discovery)
+        trader.poll()
 
-        assert result["proposed"] == 0
-        assert result["executed"] == 0
-        api.place_trade.assert_not_called()
+        api.get_account_summary.assert_called_once()
+        api.get_portfolio.assert_called_once()
+        api.get_recent_trades.assert_called_once_with(limit=10)
 
-    def test_invalid_symbol_filtered_out(self):
+    def test_poll_fetches_watchlist_quotes(self):
         api = _mock_api()
-        llm = _mock_llm({"trades": [{"side": "BUY", "symbol": "ZZZZ", "quantity": 5}]})
-        cfg = _mock_config()
-
-        trader = Trader(api, llm, cfg)
-        result = trader.tick()
-
-        assert result["proposed"] == 0
-        assert result["executed"] == 0
-        api.place_trade.assert_not_called()
-
-    def test_trade_api_failure_continues(self):
-        """If one trade fails at the API level, others still execute."""
-        api = _mock_api()
-        from agent.api_client import ApiError
-        api.place_trade.side_effect = [
-            ApiError("Insufficient balance"),
-            {"id": "def", "symbol": "MSFT", "side": "SELL", "quantity": 3,
-             "price_per_share": 416.4, "total_cost": 1249.2},
-        ]
-        llm = _mock_llm({"trades": [
-            {"side": "BUY", "symbol": "AAPL", "quantity": 999},
-            {"side": "SELL", "symbol": "MSFT", "quantity": 3},
-        ]})
-        cfg = _mock_config()
-        # MSFT must be in holdings for valid_symbols
-        api.get_portfolio.return_value["holdings"].append(
-            {"symbol": "MSFT", "quantity": 5, "avg_cost_basis": 410.0,
-             "current_price": 416.4, "market_value": 2082.0,
-             "unrealized_pnl": 32.0, "unrealized_pnl_percent": 1.6}
-        )
-
-        trader = Trader(api, llm, cfg)
-        result = trader.tick()
-
-        assert result["proposed"] == 2
-        assert result["executed"] == 1
-        assert result["failed"] == 1
-
-    def test_fetches_quotes_for_watchlist_symbols(self):
-        """Symbols in watchlist but not in holdings should get quotes fetched."""
-        api = _mock_api()
-        # AAPL is in holdings, MSFT and GOOGL are watchlist-only
-        api.get_quote.return_value = {"price": 416.4, "percent_change": 0.5}
         llm = _mock_llm({"trades": []})
         cfg = _mock_config()
-        cfg.watchlist = ["AAPL", "MSFT", "GOOGL"]
+        discovery = MagicMock()
+        discovery.maybe_run.return_value = None
 
-        trader = Trader(api, llm, cfg)
-        trader.tick()
+        trader = Trader(api, llm, cfg, strategy_text="test", discovery=discovery)
+        trader.poll()
 
-        # Should fetch quotes for MSFT and GOOGL (AAPL is already in holdings)
+        # AAPL in holdings, MSFT and GOOGL should have quotes fetched
         quote_calls = [call[0][0] for call in api.get_quote.call_args_list]
         assert "MSFT" in quote_calls
         assert "GOOGL" in quote_calls
+
+    def test_poll_runs_discovery(self):
+        api = _mock_api()
+        llm = _mock_llm({"trades": []})
+        cfg = _mock_config()
+        discovery = MagicMock()
+        discovery.maybe_run.return_value = [
+            {"symbol": "TSLA", "price": 250.0, "percent_change": 3.5, "name": "Tesla", "sector": "Auto"}
+        ]
+
+        trader = Trader(api, llm, cfg, strategy_text="test", discovery=discovery)
+        trader.poll()
+
+        discovery.maybe_run.assert_called_once()
+        assert trader._discovery_candidates is not None
+        assert len(trader._discovery_candidates) == 1
+
+
+class TestThink:
+    def test_think_calls_llm_and_executes(self):
+        api = _mock_api()
+        llm = _mock_llm({
+            "reasoning": "AAPL looks good",
+            "trades": [{"side": "BUY", "symbol": "AAPL", "quantity": 5}],
+        })
+        cfg = _mock_config()
+        discovery = MagicMock()
+        discovery.maybe_run.return_value = None
+
+        trader = Trader(api, llm, cfg, strategy_text="test", discovery=discovery)
+        trader.poll()
+        result = trader.think()
+
+        assert result["proposed"] == 1
+        assert result["executed"] == 1
+        llm.chat.assert_called_once()
+
+    def test_think_executes_amount_based_trade(self):
+        api = _mock_api()
+        llm = _mock_llm({
+            "reasoning": "Buying $500 of AAPL",
+            "trades": [{"side": "BUY", "symbol": "AAPL", "amount": 500}],
+        })
+        cfg = _mock_config()
+        discovery = MagicMock()
+        discovery.maybe_run.return_value = None
+
+        trader = Trader(api, llm, cfg, strategy_text="test", discovery=discovery)
+        trader.poll()
+        result = trader.think()
+
+        assert result["proposed"] == 1
+        assert result["executed"] == 1
+        api.place_trade.assert_called_once_with("BUY", "AAPL", amount=500.0)
+
+    def test_think_executes_quantity_based_trade(self):
+        api = _mock_api()
+        llm = _mock_llm({
+            "trades": [{"side": "SELL", "symbol": "AAPL", "quantity": 2.5}],
+        })
+        cfg = _mock_config()
+        discovery = MagicMock()
+        discovery.maybe_run.return_value = None
+
+        trader = Trader(api, llm, cfg, strategy_text="test", discovery=discovery)
+        trader.poll()
+        result = trader.think()
+
+        assert result["executed"] == 1
+        api.place_trade.assert_called_once_with("SELL", "AAPL", quantity=2.5)
+
+    def test_think_with_no_prior_poll_raises(self):
+        api = _mock_api()
+        llm = _mock_llm({"trades": []})
+        cfg = _mock_config()
+        discovery = MagicMock()
+
+        trader = Trader(api, llm, cfg, strategy_text="test", discovery=discovery)
+        with pytest.raises(RuntimeError, match="poll"):
+            trader.think()
+
+    def test_think_includes_discovery_symbols_as_valid(self):
+        """Discovery candidates should be valid trade targets."""
+        api = _mock_api()
+        llm = _mock_llm({
+            "trades": [{"side": "BUY", "symbol": "TSLA", "amount": 500}],
+        })
+        cfg = _mock_config()
+        discovery = MagicMock()
+        discovery.maybe_run.return_value = [
+            {"symbol": "TSLA", "price": 250.0, "percent_change": 3.5, "name": "Tesla", "sector": "Auto"}
+        ]
+
+        trader = Trader(api, llm, cfg, strategy_text="test", discovery=discovery)
+        trader.poll()
+        result = trader.think()
+
+        assert result["proposed"] == 1
+        assert result["executed"] == 1
+
+    def test_think_handles_llm_failure(self):
+        api = _mock_api()
+        from agent.ollama_client import OllamaError
+        llm = MagicMock()
+        llm.chat.side_effect = OllamaError("timeout")
+        cfg = _mock_config()
+        discovery = MagicMock()
+        discovery.maybe_run.return_value = None
+
+        trader = Trader(api, llm, cfg, strategy_text="test", discovery=discovery)
+        trader.poll()
+        result = trader.think()
+
+        assert result.get("skipped") is True
