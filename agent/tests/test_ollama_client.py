@@ -43,6 +43,37 @@ class TestChat:
                 options={"temperature": 0.5, "num_ctx": 8192},
             )
 
+    def test_passes_system_and_user_messages(self):
+        mock_response = {"message": {"content": '{"trades": []}'}}
+        with patch("agent.ollama_client.ollama.Client") as MockClient:
+            mock_chat = MockClient.return_value.chat
+            mock_chat.return_value = mock_response
+            client = OllamaClient(model="mistral-nemo:latest", temperature=0.3, timeout=120)
+            client.chat("user prompt", system="system prompt")
+            mock_chat.assert_called_once_with(
+                model="mistral-nemo:latest",
+                messages=[
+                    {"role": "system", "content": "system prompt"},
+                    {"role": "user", "content": "user prompt"},
+                ],
+                format="json",
+                options={"temperature": 0.3, "num_ctx": 8192},
+            )
+
+    def test_omits_system_message_when_none(self):
+        mock_response = {"message": {"content": '{"trades": []}'}}
+        with patch("agent.ollama_client.ollama.Client") as MockClient:
+            mock_chat = MockClient.return_value.chat
+            mock_chat.return_value = mock_response
+            client = OllamaClient(model="mistral-nemo:latest", temperature=0.3, timeout=120)
+            client.chat("user prompt")
+            mock_chat.assert_called_once_with(
+                model="mistral-nemo:latest",
+                messages=[{"role": "user", "content": "user prompt"}],
+                format="json",
+                options={"temperature": 0.3, "num_ctx": 8192},
+            )
+
 
 class TestVerifyConnection:
     def test_succeeds_with_exact_match(self):

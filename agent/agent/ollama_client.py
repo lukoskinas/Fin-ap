@@ -19,12 +19,17 @@ class OllamaClient:
         self._temperature = temperature
         self._client = ollama.Client(host=base_url, timeout=timeout)
 
-    def chat(self, prompt: str) -> dict:
+    def chat(self, prompt: str, *, system: str | None = None) -> dict:
+        messages = []
+        if system:
+            messages.append({"role": "system", "content": system})
+        messages.append({"role": "user", "content": prompt})
+
         start = time.time()
         try:
             response = self._client.chat(
                 model=self._model,
-                messages=[{"role": "user", "content": prompt}],
+                messages=messages,
                 format="json",
                 options={"temperature": self._temperature, "num_ctx": 8192},
             )
