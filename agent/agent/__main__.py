@@ -1,12 +1,21 @@
-# agent/agent/__main__.py
 import logging
 import sys
 
 from agent.api_client import ApiClient, ApiError
 from agent.config import load_config
+from agent.discovery import Discovery
 from agent.loop import run_loop
 from agent.ollama_client import OllamaClient, OllamaError
 from agent.trader import Trader
+
+
+def _load_strategy(path: str) -> str:
+    """Load strategy text from file. Returns empty string if file not found."""
+    try:
+        with open(path) as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
 
 
 def main():
@@ -25,10 +34,18 @@ def main():
     )
     logger = logging.getLogger(__name__)
     logger.info("LLM Trading Agent starting")
-    logger.info("Model: %s | Tick interval: %ds | Watchlist: %s",
-                 config.ollama_model, config.tick_interval, ",".join(config.watchlist))
+    logger.info("Model: %s | Poll interval: %ds | LLM cooldown: %ds | Watchlist: %s",
+                config.ollama_model, config.tick_interval, config.llm_cooldown,
+                ",".join(config.watchlist))
 
-    # 3. Verify API connectivity
+    # 3. Load strategy
+    strategy_text = _load_strategy(config.strategy_file)
+    if strategy_text:
+        logger.info("Strategy loaded from %s (%d chars)", config.strategy_file, len(strategy_text))
+    else:
+        logger.info("No strategy file found at %s, using default persona", config.strategy_file)
+
+    # 4. Verify API connectivity
     api = ApiClient(config.api_base_url, config.account_id)
     try:
         summary = api.get_account_summary()
@@ -37,7 +54,7 @@ def main():
         logger.error("Cannot reach backend API or account not found: %s", e)
         sys.exit(1)
 
-    # 4. Verify Ollama connectivity
+    # 5. Verify Ollama connectivity
     llm = OllamaClient(
         model=config.ollama_model,
         base_url=config.ollama_base_url,
@@ -51,19 +68,34 @@ def main():
         logger.error("Cannot connect to Ollama or model not found: %s", e)
         sys.exit(1)
 
-    # 5. Create trader and run first tick immediately
-    trader = Trader(api, llm, config)
-    logger.info("Running first tick immediately...")
+    # 6. Create discovery
+    discovery = Discovery(
+        api=api,
+        symbols=config.discovery_symbols,
+        min_change=config.discovery_min_change,
+        interval=config.discovery_interval,
+    )
+    if config.discovery_symbols:
+        logger.info("Discovery enabled: %d symbols, interval %ds",
+                    len(config.discovery_symbols), config.discovery_interval)
+    else:
+        logger.info("Discovery disabled (no DISCOVERY_SYMBOLS configured)")
+
+    # 7. Create trader and run first tick immediately
+    trader = Trader(api, llm, config, strategy_text=strategy_text, discovery=discovery)
+    logger.info("Running first tick (poll + think)...")
     try:
-        result = trader.tick()
+        trader.poll()
+        result = trader.think()
         logger.info("First tick: %d proposed, %d executed, %d failed",
-                     result["proposed"], result["executed"], result["failed"])
+                    result["proposed"], result["executed"], result["failed"])
     except Exception:
         logger.exception("First tick failed, entering loop anyway")
 
-    # 6. Enter tick loop
-    logger.info("Entering tick loop (interval: %ds)", config.tick_interval)
-    run_loop(trader, config.tick_interval)
+    # 8. Enter loop
+    logger.info("Entering loop (poll every %ds, LLM every %ds)",
+                config.tick_interval, config.llm_cooldown)
+    run_loop(trader, config.tick_interval, config.llm_cooldown)
 
 
 if __name__ == "__main__":

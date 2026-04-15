@@ -29,6 +29,20 @@ class Config:
     min_cash_reserve_percent: float | None
     trade_cooldown_seconds: int | None
 
+    # New: strategy
+    strategy_file: str
+
+    # New: LLM cooldown
+    llm_cooldown: int
+
+    # New: discovery
+    discovery_symbols: list[str]
+    discovery_interval: int
+    discovery_min_change: float
+
+    # New: tick logging
+    trades_log_file: str
+
 
 def _require(name: str) -> str:
     val = os.environ.get(name, "").strip()
@@ -49,6 +63,10 @@ def _optional_int(name: str) -> int | None:
 
 def load_config() -> Config:
     load_dotenv()
+
+    discovery_raw = os.environ.get("DISCOVERY_SYMBOLS", "").strip()
+    discovery_symbols = [s.strip() for s in discovery_raw.split(",") if s.strip()] if discovery_raw else []
+
     return Config(
         api_base_url=_require("API_BASE_URL"),
         ollama_base_url=_require("OLLAMA_BASE_URL"),
@@ -56,7 +74,7 @@ def load_config() -> Config:
         ollama_model=os.environ.get("OLLAMA_MODEL", "mistral-nemo:latest"),
         ollama_temperature=float(os.environ.get("OLLAMA_TEMPERATURE", "0.3")),
         ollama_timeout=int(os.environ.get("OLLAMA_TIMEOUT", "120")),
-        tick_interval=int(os.environ.get("TICK_INTERVAL", "300")),
+        tick_interval=int(os.environ.get("TICK_INTERVAL", "120")),
         watchlist=[s.strip() for s in _require("WATCHLIST").split(",") if s.strip()],
         recent_trades_limit=int(os.environ.get("RECENT_TRADES_LIMIT", "10")),
         log_level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -65,4 +83,10 @@ def load_config() -> Config:
         max_position_percent=_optional_float("MAX_POSITION_PERCENT"),
         min_cash_reserve_percent=_optional_float("MIN_CASH_RESERVE_PERCENT"),
         trade_cooldown_seconds=_optional_int("TRADE_COOLDOWN_SECONDS"),
+        strategy_file=os.environ.get("STRATEGY_FILE", "strategy.md"),
+        llm_cooldown=int(os.environ.get("LLM_COOLDOWN", "900")),
+        discovery_symbols=discovery_symbols,
+        discovery_interval=int(os.environ.get("DISCOVERY_INTERVAL", "900")),
+        discovery_min_change=float(os.environ.get("DISCOVERY_MIN_CHANGE", "1.0")),
+        trades_log_file=os.environ.get("TRADES_LOG_FILE", "trades_agent.log"),
     )

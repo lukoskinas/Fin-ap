@@ -100,7 +100,7 @@ class TestPlaceTrade:
         }
         with patch("agent.api_client.requests.post", return_value=_mock_response(201, trade_resp)) as mock:
             client = ApiClient(BASE_URL, ACCOUNT_ID)
-            result = client.place_trade("BUY", "AAPL", 5)
+            result = client.place_trade("BUY", "AAPL", quantity=5)
             assert result["price_per_share"] == 182.5
             call_kwargs = mock.call_args
             body = call_kwargs[1]["json"]
@@ -113,4 +113,49 @@ class TestPlaceTrade:
         with patch("agent.api_client.requests.post", return_value=_mock_response(400, {"detail": "Insufficient balance"})):
             client = ApiClient(BASE_URL, ACCOUNT_ID)
             with pytest.raises(ApiError, match="Insufficient balance"):
-                client.place_trade("BUY", "AAPL", 9999)
+                client.place_trade("BUY", "AAPL", quantity=9999)
+
+
+class TestGetProfile:
+    def test_returns_profile(self):
+        profile = {"symbol": "AAPL", "name": "Apple Inc", "sector": "Technology",
+                   "logo": "https://example.com/logo.png", "currency": "USD", "exchange": "NASDAQ"}
+        with patch("agent.api_client.requests.get", return_value=_mock_response(200, profile)):
+            client = ApiClient(BASE_URL, ACCOUNT_ID)
+            result = client.get_profile("AAPL")
+            assert result["name"] == "Apple Inc"
+            assert result["sector"] == "Technology"
+
+    def test_returns_none_on_404(self):
+        with patch("agent.api_client.requests.get", return_value=_mock_response(404)):
+            client = ApiClient(BASE_URL, ACCOUNT_ID)
+            result = client.get_profile("ZZZZ")
+            assert result is None
+
+
+class TestPlaceTradeWithAmount:
+    def test_places_trade_with_quantity(self):
+        trade_resp = {
+            "id": "abc", "account_id": ACCOUNT_ID, "symbol": "AAPL",
+            "side": "BUY", "quantity": 2.5, "price_per_share": 182.5,
+            "total_cost": 456.25, "created_at": "2026-04-14T10:00:00Z",
+        }
+        with patch("agent.api_client.requests.post", return_value=_mock_response(201, trade_resp)) as mock:
+            client = ApiClient(BASE_URL, ACCOUNT_ID)
+            result = client.place_trade("BUY", "AAPL", quantity=2.5)
+            body = mock.call_args[1]["json"]
+            assert body["quantity"] == 2.5
+            assert "amount" not in body
+
+    def test_places_trade_with_amount(self):
+        trade_resp = {
+            "id": "abc", "account_id": ACCOUNT_ID, "symbol": "NVDA",
+            "side": "BUY", "quantity": 3.5, "price_per_share": 142.85,
+            "total_cost": 500.0, "created_at": "2026-04-14T10:00:00Z",
+        }
+        with patch("agent.api_client.requests.post", return_value=_mock_response(201, trade_resp)) as mock:
+            client = ApiClient(BASE_URL, ACCOUNT_ID)
+            result = client.place_trade("BUY", "NVDA", amount=500.0)
+            body = mock.call_args[1]["json"]
+            assert body["amount"] == 500.0
+            assert "quantity" not in body
