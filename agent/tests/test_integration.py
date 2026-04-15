@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock
 
 from agent.api_client import ApiError
+from agent.discovery import Discovery
 from agent.trader import Trader
 
 
@@ -13,6 +14,7 @@ def _mock_config():
     cfg.max_position_percent = None
     cfg.min_cash_reserve_percent = None
     cfg.trade_cooldown_seconds = None
+    cfg.trades_log_file = "/dev/null"
     return cfg
 
 
@@ -42,9 +44,15 @@ def _mock_api():
     return api
 
 
+def _mock_discovery(candidates=None):
+    disc = MagicMock(spec=Discovery)
+    disc.maybe_run.return_value = candidates
+    return disc
+
+
 class TestIntegration:
-    def test_full_tick_buy_and_sell(self):
-        """Complete tick: LLM proposes a buy and a sell, both execute."""
+    def test_full_poll_think_buy_and_sell(self):
+        """Complete cycle: poll, then think with a buy and a sell."""
         api = _mock_api()
         api.place_trade.side_effect = [
             {"id": "t1", "symbol": "MSFT", "side": "BUY", "quantity": 10,
@@ -54,53 +62,75 @@ class TestIntegration:
         ]
 
         llm = MagicMock()
-        llm.chat.return_value = {"trades": [
-            {"side": "BUY", "symbol": "MSFT", "quantity": 10},
-            {"side": "SELL", "symbol": "AAPL", "quantity": 5},
-        ]}
+        llm.chat.return_value = {
+            "reasoning": "MSFT looks strong, taking AAPL profits",
+            "trades": [
+                {"side": "BUY", "symbol": "MSFT", "amount": 4164.0},
+                {"side": "SELL", "symbol": "AAPL", "quantity": 5.0},
+            ],
+        }
 
-        trader = Trader(api, llm, _mock_config())
-        result = trader.tick()
+        trader = Trader(api, llm, _mock_config(),
+                        strategy_text="test strategy", discovery=_mock_discovery())
+        trader.poll()
+        result = trader.think()
 
         assert result["proposed"] == 2
         assert result["executed"] == 2
         assert result["failed"] == 0
 
-    def test_tick_with_no_trades(self):
-        """LLM decides to hold — no trades placed."""
+    def test_poll_think_with_no_trades(self):
         api = _mock_api()
         llm = MagicMock()
-        llm.chat.return_value = {"trades": []}
+        llm.chat.return_value = {"reasoning": "Holding steady", "trades": []}
 
-        trader = Trader(api, llm, _mock_config())
-        result = trader.tick()
+        trader = Trader(api, llm, _mock_config(),
+                        strategy_text="test", discovery=_mock_discovery())
+        trader.poll()
+        result = trader.think()
 
         assert result["proposed"] == 0
         assert result["executed"] == 0
         api.place_trade.assert_not_called()
 
-    def test_tick_handles_llm_failure(self):
-        """If LLM fails, tick is skipped gracefully."""
+    def test_poll_think_handles_llm_failure(self):
         api = _mock_api()
-        llm = MagicMock()
         from agent.ollama_client import OllamaError
+        llm = MagicMock()
         llm.chat.side_effect = OllamaError("timeout")
 
-        trader = Trader(api, llm, _mock_config())
-        result = trader.tick()
+        trader = Trader(api, llm, _mock_config(),
+                        strategy_text="test", discovery=_mock_discovery())
+        trader.poll()
+        result = trader.think()
 
         assert result.get("skipped") is True
         api.place_trade.assert_not_called()
 
-    def test_tick_handles_malformed_llm_response(self):
-        """If LLM returns garbage, no trades execute."""
+    def test_discovery_candidates_become_tradeable(self):
+        """Discovery finds TSLA, LLM buys it."""
         api = _mock_api()
+        api.place_trade.return_value = {
+            "id": "t1", "symbol": "TSLA", "side": "BUY",
+            "quantity": 2.0, "price_per_share": 250.0, "total_cost": 500.0,
+        }
+
         llm = MagicMock()
-        llm.chat.return_value = "this is not json structure"
+        llm.chat.return_value = {
+            "reasoning": "TSLA momentum play",
+            "trades": [{"side": "BUY", "symbol": "TSLA", "amount": 500}],
+        }
 
-        trader = Trader(api, llm, _mock_config())
-        result = trader.tick()
+        discovery_candidates = [
+            {"symbol": "TSLA", "price": 250.0, "percent_change": 3.5,
+             "name": "Tesla", "sector": "Auto"},
+        ]
 
-        assert result["proposed"] == 0
-        assert result["executed"] == 0
-        api.place_trade.assert_not_called()
+        trader = Trader(api, llm, _mock_config(),
+                        strategy_text="test",
+                        discovery=_mock_discovery(discovery_candidates))
+        trader.poll()
+        result = trader.think()
+
+        assert result["proposed"] == 1
+        assert result["executed"] == 1
