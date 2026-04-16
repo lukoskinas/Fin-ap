@@ -10,15 +10,17 @@ Fin-ap is a paper trading system with a Python/FastAPI backend and Next.js front
 
 ### Docker (all services)
 ```bash
-docker compose up -d                    # Start all services (DB + backend + frontend + agent)
+docker compose up -d                    # Start all services (DB + backend + frontend + agent + wsb-fetcher)
 docker compose up -d --build            # Rebuild after code changes
 docker compose down                     # Stop all services
 docker compose logs -f backend          # Tail backend logs
 docker compose logs -f frontend         # Tail frontend logs
 docker compose logs -f agent            # Tail agent logs
+docker compose logs -f wsb-fetcher      # Tail wsb-fetcher logs
 docker compose stop agent               # Stop agent only (other services stay up)
 docker compose start agent              # Restart agent
 docker compose exec db psql -U finap -c "CREATE DATABASE finap_test;"  # One-time test DB setup
+docker compose exec wsb-fetcher cat /data/wsb_trending.json  # View current trending tickers
 ```
 
 ### Backend (local dev — only needed for tests or debugging)
@@ -51,11 +53,11 @@ npm run build     # Production build
 - `backend/.env` — requires `FINNHUB_API_KEY` (copy from `.env.example`); only used for local dev/tests
 - `frontend/.env.local` — sets `NEXT_PUBLIC_API_URL` (copy from `.env.local.example`)
 - `agent/.env` — agent config (account ID, model, watchlist, etc.); only used for local dev/tests
-- `docker-compose.yml` — backend and agent env vars are set inline; DB connection uses `db` hostname for container networking
+- `docker-compose.yml` — backend, agent, and wsb-fetcher env vars are set inline; DB connection uses `db` hostname for container networking
 
 ## Architecture
 
-**Monorepo** with three independent apps sharing a PostgreSQL 16 database. All four services (database, backend, frontend, agent) run as Docker Compose services (`docker-compose.yml`) with `restart: unless-stopped` so they persist across terminal closures and reboots.
+**Monorepo** with four independent apps sharing a PostgreSQL 16 database. All five services (database, backend, frontend, agent, wsb-fetcher) run as Docker Compose services (`docker-compose.yml`) with `restart: unless-stopped` so they persist across terminal closures and reboots.
 
 ### Backend (`backend/` — Dockerized via `backend/Dockerfile`)
 - **FastAPI** with SQLAlchemy ORM, Pydantic schemas, and dependency injection
@@ -75,9 +77,17 @@ npm run build     # Production build
 ### Agent (`agent/` — Dockerized via `agent/Dockerfile`)
 - **Autonomous LLM trader** using local Ollama (mistral-nemo) to make buy/sell decisions
 - **Tick loop**: fetches portfolio + quotes → builds prompt → LLM proposes trades → guardrails validate → executes via backend API
+- **Discovery**: reads trending WSB tickers from `/data/wsb_trending.json` (shared volume with wsb-fetcher), enriches with Finnhub data, caps at `DISCOVERY_MAX_CANDIDATES`
 - **Configurable**: watchlist, tick interval (default 30min), guardrails (max trade value, position limits, etc.)
 - **Can be stopped/started independently**: `docker compose stop agent` / `docker compose start agent`
 - Connects to backend via Docker network (`http://backend:8000/api`) and Ollama on the host (`host.docker.internal:11434`)
+
+### WSB Fetcher (`wsb-fetcher/` — Dockerized via `wsb-fetcher/Dockerfile`)
+- **Standalone data service** that fetches trending r/wallstreetbets tickers from ApeWisdom API daily
+- **Writes** `/data/wsb_trending.json` atomically to a shared Docker volume (`discovery-data`)
+- **Config via env**: `WSB_FETCH_INTERVAL` (default 86400s/24h), `WSB_MAX_TICKERS` (default 20), `LOG_LEVEL`
+- **No dependencies** on backend or agent — pure fetch-and-write loop
+- **Troubleshooting**: `docker compose logs wsb-fetcher` to check fetch status; `docker compose exec wsb-fetcher cat /data/wsb_trending.json` to inspect the file; if the agent reports no discovery candidates, check that the wsb-fetcher has written the file and that the volume is shared
 
 ### Key Data Flow
 Account selection (Nav) → Context provides account ID → Pages fetch data via API client → Backend queries DB + Finnhub → Returns computed P/L
