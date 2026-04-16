@@ -42,6 +42,7 @@ services:
     volumes:
       - ./agent/strategy.md:/app/strategy.md
       - ./agent/logs:/app/logs
+      - discovery-data:/data
     environment:
       API_BASE_URL: http://backend:8000/api
       OLLAMA_BASE_URL: http://host.docker.internal:11434
@@ -53,10 +54,23 @@ services:
       WATCHLIST: AAPL,MSFT,GOOGL,NVDA,AMZN
       RECENT_TRADES_LIMIT: "10"
       LOG_LEVEL: INFO
+      DISCOVERY_TRENDING_FILE: /data/wsb_trending.json
+      DISCOVERY_MAX_CANDIDATES: "10"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
       - backend
 
+  wsb-fetcher:
+    build: ./wsb-fetcher
+    restart: unless-stopped
+    volumes:
+      - discovery-data:/data
+    environment:
+      WSB_FETCH_INTERVAL: "86400"
+      WSB_MAX_TICKERS: "20"
+      LOG_LEVEL: INFO
+
 volumes:
   pgdata:
+  discovery-data:
