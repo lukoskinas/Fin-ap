@@ -79,7 +79,8 @@ class TestConfig:
             cfg = load_config()
             assert cfg.strategy_file == "strategy.md"
             assert cfg.llm_cooldown == 900
-            assert cfg.discovery_symbols == []
+            assert cfg.discovery_trending_file == "/data/wsb_trending.json"
+            assert cfg.discovery_max_candidates == 10
             assert cfg.discovery_interval == 900
             assert cfg.discovery_min_change == 1.0
             assert cfg.trades_log_file == "trades_agent.log"
@@ -88,7 +89,8 @@ class TestConfig:
         env = _env(
             STRATEGY_FILE="my_strategy.md",
             LLM_COOLDOWN="600",
-            DISCOVERY_SYMBOLS="TSLA,META,NFLX",
+            DISCOVERY_TRENDING_FILE="/tmp/trending.json",
+            DISCOVERY_MAX_CANDIDATES="5",
             DISCOVERY_INTERVAL="1800",
             DISCOVERY_MIN_CHANGE="2.5",
             TRADES_LOG_FILE="my_trades.log",
@@ -97,15 +99,17 @@ class TestConfig:
             cfg = load_config()
             assert cfg.strategy_file == "my_strategy.md"
             assert cfg.llm_cooldown == 600
-            assert cfg.discovery_symbols == ["TSLA", "META", "NFLX"]
+            assert cfg.discovery_trending_file == "/tmp/trending.json"
+            assert cfg.discovery_max_candidates == 5
             assert cfg.discovery_interval == 1800
             assert cfg.discovery_min_change == 2.5
             assert cfg.trades_log_file == "my_trades.log"
 
-    def test_empty_discovery_symbols_returns_empty_list(self):
-        with patch.dict(os.environ, _env(DISCOVERY_SYMBOLS=""), clear=False):
+    def test_discovery_trending_file_defaults(self):
+        with patch.dict(os.environ, _env(), clear=False):
             cfg = load_config()
-            assert cfg.discovery_symbols == []
+            assert cfg.discovery_trending_file == "/data/wsb_trending.json"
+            assert cfg.discovery_max_candidates == 10
 
     def test_tick_interval_default_changed(self):
         with patch.dict(os.environ, _env(), clear=False):

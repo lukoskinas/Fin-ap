@@ -36,7 +36,8 @@ class Config:
     llm_cooldown: int
 
     # New: discovery
-    discovery_symbols: list[str]
+    discovery_trending_file: str
+    discovery_max_candidates: int
     discovery_interval: int
     discovery_min_change: float
 
@@ -64,9 +65,6 @@ def _optional_int(name: str) -> int | None:
 def load_config() -> Config:
     load_dotenv()
 
-    discovery_raw = os.environ.get("DISCOVERY_SYMBOLS", "").strip()
-    discovery_symbols = [s.strip() for s in discovery_raw.split(",") if s.strip()] if discovery_raw else []
-
     return Config(
         api_base_url=_require("API_BASE_URL"),
         ollama_base_url=_require("OLLAMA_BASE_URL"),
@@ -85,8 +83,9 @@ def load_config() -> Config:
         trade_cooldown_seconds=_optional_int("TRADE_COOLDOWN_SECONDS"),
         strategy_file=os.environ.get("STRATEGY_FILE", "strategy.md"),
         llm_cooldown=int(os.environ.get("LLM_COOLDOWN", "900")),
-        discovery_symbols=discovery_symbols,
+        discovery_trending_file=os.environ.get("DISCOVERY_TRENDING_FILE", "/data/wsb_trending.json"),
+        discovery_max_candidates=int(os.environ.get("DISCOVERY_MAX_CANDIDATES", "10")),
         discovery_interval=int(os.environ.get("DISCOVERY_INTERVAL", "900")),
         discovery_min_change=float(os.environ.get("DISCOVERY_MIN_CHANGE", "1.0")),
-        trades_log_file=os.environ.get("TRADES_LOG_FILE", "logs/trades_agent.log"),
+        trades_log_file=os.environ.get("TRADES_LOG_FILE", "trades_agent.log"),
     )
