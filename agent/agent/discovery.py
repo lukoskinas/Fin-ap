@@ -1,3 +1,4 @@
+import json
 import logging
 import time
 
@@ -7,18 +8,40 @@ logger = logging.getLogger(__name__)
 
 
 class Discovery:
-    def __init__(self, api: ApiClient, symbols: list[str], min_change: float, interval: int):
+    def __init__(self, api: ApiClient, trending_file: str, min_change: float,
+                 interval: int, max_candidates: int):
         self._api = api
-        self._symbols = symbols
+        self._trending_file = trending_file
         self._min_change = min_change
         self._interval = interval
+        self._max_candidates = max_candidates
         self._last_run: float = 0
 
+    def _load_symbols(self) -> list[str]:
+        """Read ticker symbols from the trending JSON file."""
+        try:
+            with open(self._trending_file) as f:
+                data = json.load(f)
+        except FileNotFoundError:
+            logger.warning("[discovery] Trending file not found: %s", self._trending_file)
+            return []
+        except (json.JSONDecodeError, OSError) as e:
+            logger.warning("[discovery] Failed to read trending file: %s", e)
+            return []
+
+        tickers = data.get("tickers", [])
+        if not tickers:
+            logger.warning("[discovery] No tickers in trending file")
+            return []
+
+        return [t["symbol"] for t in tickers]
+
     def run(self, held_symbols: set[str]) -> list[dict]:
-        """Fetch quotes/profiles for discovery symbols, filter by min daily change."""
+        """Fetch quotes/profiles for trending symbols, filter and cap."""
+        symbols = self._load_symbols()
         candidates = []
 
-        for symbol in self._symbols:
+        for symbol in symbols:
             if symbol in held_symbols:
                 continue
 
@@ -35,7 +58,6 @@ class Discovery:
             if abs(pct_change) < self._min_change:
                 continue
 
-            # Fetch profile (optional enrichment)
             name = ""
             sector = ""
             try:
@@ -54,13 +76,21 @@ class Discovery:
                 "sector": sector,
             })
 
-        logger.info("[discovery] Scanned %d symbols, found %d candidates",
-                    len(self._symbols), len(candidates))
+        # Sort by absolute percent change (biggest movers first) and cap
+        candidates.sort(key=lambda c: abs(c["percent_change"]), reverse=True)
+        candidates = candidates[:self._max_candidates]
+
+        logger.info("[discovery] Scanned %d symbols, found %d candidates (max %d)",
+                    len(symbols), len(candidates), self._max_candidates)
         return candidates
 
     def maybe_run(self, held_symbols: set[str]) -> list[dict] | None:
-        """Run discovery if cooldown has expired. Returns None if skipped."""
-        if not self._symbols:
+        """Run discovery if cooldown has expired. Returns None if skipped or disabled."""
+        if not self._trending_file:
+            return None
+
+        symbols = self._load_symbols()
+        if not symbols:
             return None
 
         now = time.monotonic()
