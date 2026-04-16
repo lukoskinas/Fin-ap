@@ -71,15 +71,17 @@ def main():
     # 6. Create discovery
     discovery = Discovery(
         api=api,
-        symbols=config.discovery_symbols,
+        trending_file=config.discovery_trending_file,
         min_change=config.discovery_min_change,
         interval=config.discovery_interval,
+        max_candidates=config.discovery_max_candidates,
     )
-    if config.discovery_symbols:
-        logger.info("Discovery enabled: %d symbols, interval %ds",
-                    len(config.discovery_symbols), config.discovery_interval)
+    if config.discovery_trending_file:
+        logger.info("Discovery enabled: trending_file=%s, interval=%ds, max_candidates=%d",
+                    config.discovery_trending_file, config.discovery_interval,
+                    config.discovery_max_candidates)
     else:
-        logger.info("Discovery disabled (no DISCOVERY_SYMBOLS configured)")
+        logger.info("Discovery disabled (no DISCOVERY_TRENDING_FILE configured)")
 
     # 7. Create trader and run first tick immediately
     trader = Trader(api, llm, config, strategy_text=strategy_text, discovery=discovery)
