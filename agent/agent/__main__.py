@@ -88,9 +88,21 @@ def main():
     logger.info("Running first tick (poll + think)...")
     try:
         trader.poll()
-        result = trader.think()
-        logger.info("First tick: %d proposed, %d executed, %d failed",
-                    result["proposed"], result["executed"], result["failed"])
+
+        try:
+            market = api.get_market_status()
+        except ApiError:
+            logger.warning("Market status check failed on first tick, assuming open")
+            market = {"is_open": True, "next_close": None}
+
+        if market["is_open"]:
+            from agent.loop import _remaining_opportunities
+            remaining = _remaining_opportunities(market.get("next_close"), config.llm_cooldown)
+            result = trader.think(remaining_opportunities=remaining)
+            logger.info("First tick: %d proposed, %d executed, %d failed",
+                        result["proposed"], result["executed"], result["failed"])
+        else:
+            logger.info("Market closed on first tick, skipping think()")
     except Exception:
         logger.exception("First tick failed, entering loop anyway")
 
