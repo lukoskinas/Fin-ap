@@ -20,6 +20,7 @@ def _make_calendar(is_open: bool, next_open_iso: str, next_close_iso: str):
     cal = MagicMock()
     cal.is_open_on_minute.return_value = is_open
     cal.next_open.return_value = pd.Timestamp(next_open_iso)
+    cal.previous_open.return_value = pd.Timestamp(next_open_iso)
     cal.next_close.return_value = pd.Timestamp(next_close_iso)
     return cal
 

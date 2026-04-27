@@ -18,7 +18,10 @@ def get_market_status() -> dict:
     cal = xcals.get_calendar("XNYS")
     ts = pd.Timestamp.now(tz="UTC")
     is_open = bool(cal.is_open_on_minute(ts))
-    next_open = cal.next_open(ts).isoformat()
+    if is_open:
+        next_open = cal.previous_open(ts).isoformat()
+    else:
+        next_open = cal.next_open(ts).isoformat()
     next_close = cal.next_close(ts).isoformat()
 
     _cache = {
