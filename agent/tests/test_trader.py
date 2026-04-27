@@ -194,3 +194,20 @@ class TestThink:
         result = trader.think()
 
         assert result.get("skipped") is True
+
+    def test_think_passes_market_context_to_prompt(self):
+        api = _mock_api()
+        llm = _mock_llm({"trades": [], "reasoning": "holding"})
+        cfg = _mock_config()
+        discovery = MagicMock()
+        discovery.maybe_run.return_value = None
+
+        with patch("agent.trader.build_user_prompt") as mock_build:
+            mock_build.return_value = "MARKET: OPEN | ~3 trading opportunities remaining today\n..."
+            trader = Trader(api, llm, cfg, strategy_text="test", discovery=discovery)
+            trader.poll()
+            trader.think(remaining_opportunities=3)
+
+        _, kwargs = mock_build.call_args
+        assert kwargs.get("remaining_opportunities") == 3
+        assert kwargs.get("market_status") == "OPEN"

@@ -75,7 +75,7 @@ class Trader:
                     " ".join(f"{s}=${p:.2f}" for s, p in self._quotes_map.items()))
         self._polled = True
 
-    def think(self) -> dict:
+    def think(self, remaining_opportunities: int | None = None) -> dict:
         """Slow cycle: build prompt, call LLM, validate, execute trades."""
         if not self._polled:
             raise RuntimeError("Must call poll() before think()")
@@ -89,6 +89,8 @@ class Trader:
             self._recent_trades,
             discovery=self._discovery_candidates,
             max_positions=self._config.max_positions,
+            market_status="OPEN",
+            remaining_opportunities=remaining_opportunities,
         )
 
         # Call LLM
