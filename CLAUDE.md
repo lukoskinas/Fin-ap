@@ -62,7 +62,7 @@ npm run build     # Production build
 ### Backend (`backend/` — Dockerized via `backend/Dockerfile`)
 - **FastAPI** with SQLAlchemy ORM, Pydantic schemas, and dependency injection
 - **Four routers**: `accounts`, `stocks`, `trades`, `portfolio` — all under `/api/`
-- **Finnhub integration** (`app/finnhub_client.py`): wraps finnhub-python with a `PriceCache` model for TTL-based caching to minimize API calls
+- **Finnhub integration** (`app/finnhub_client.py`): wraps finnhub-python with a `PriceCache` model for TTL-based caching to minimize API calls; TTL is 300s (`price_cache_ttl_seconds` in `config.py`) — Finnhub free tier allows 60 req/min, and accounts with many holdings can easily exceed this on cache misses, causing 503s
 - **Trade execution** (`app/routers/trades.py`): fetches live price, validates balance/shares, updates holdings with weighted average cost basis, records trade, adjusts account balance; supports fractional shares and dollar-amount orders
 - **Tests** use a real PostgreSQL test database (`finap_test`) with a `MockFinnhubClient` that returns fixed prices for AAPL/MSFT — no real API calls in tests
 

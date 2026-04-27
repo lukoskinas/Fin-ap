@@ -2,8 +2,9 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_STRATEGY = """You are a balanced paper-trading agent. Analyze the market data presented \
-and make careful trading decisions. Diversify positions, manage risk, and aim for steady growth."""
+DEFAULT_STRATEGY = """You are a patient, disciplined paper-trading agent. Your primary goal is \
+capital preservation and steady growth. Analyze the market data carefully — most of the time, \
+the best move is NO move. Only trade when the data gives you a clear, compelling reason."""
 
 
 def _fmt_currency(value: float) -> str:
