@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.database import Base, engine
-from app.routers import accounts, portfolio, stocks, trades
+from app.routers import accounts, market, portfolio, stocks, trades
 
 
 @asynccontextmanager
@@ -29,6 +29,7 @@ app.include_router(accounts.router)
 app.include_router(stocks.router)
 app.include_router(trades.router)
 app.include_router(portfolio.router)
+app.include_router(market.router)
 
 
 @app.get("/health")
