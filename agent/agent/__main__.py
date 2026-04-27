@@ -86,6 +86,7 @@ def main():
     # 7. Create trader and run first tick immediately
     trader = Trader(api, llm, config, strategy_text=strategy_text, discovery=discovery)
     logger.info("Running first tick (poll + think)...")
+    market = {"is_open": True, "next_close": None}  # fail-open default
     try:
         trader.poll()
 
