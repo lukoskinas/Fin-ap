@@ -55,6 +55,8 @@ def build_user_prompt(
     recent_trades: list[dict],
     discovery: list[dict] | None = None,
     max_positions: int = 10,
+    market_status: str | None = None,
+    remaining_opportunities: int | None = None,
 ) -> str:
     total_value = summary.get("portfolio_value", 0) + summary["balance"]
     position_count = len(holdings)
@@ -69,6 +71,18 @@ def build_user_prompt(
         f" | {positions_str}",
         "",
     ]
+
+    # Market context
+    if market_status is not None:
+        if market_status == "OPEN" and remaining_opportunities is not None:
+            if remaining_opportunities == 1:
+                market_line = "MARKET: OPEN | Last trading opportunity today"
+            else:
+                market_line = f"MARKET: OPEN | ~{remaining_opportunities} trading opportunities remaining today"
+        else:
+            market_line = f"MARKET: {market_status}"
+        lines.append(market_line)
+        lines.append("")
 
     # Holdings
     lines.append("HOLDINGS:")

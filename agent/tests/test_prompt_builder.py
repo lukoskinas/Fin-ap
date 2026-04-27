@@ -137,3 +137,33 @@ class TestBuildUserPrompt:
         )
         assert "10/10" in prompt
         assert "OVER LIMIT" in prompt
+
+
+class TestBuildUserPromptMarketContext:
+    def test_shows_market_open_with_opportunities(self):
+        prompt = build_user_prompt(
+            SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES,
+            market_status="OPEN", remaining_opportunities=4,
+        )
+        assert "MARKET: OPEN" in prompt
+        assert "4 trading opportunities" in prompt
+
+    def test_shows_last_opportunity(self):
+        prompt = build_user_prompt(
+            SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES,
+            market_status="OPEN", remaining_opportunities=1,
+        )
+        assert "Last trading opportunity today" in prompt
+
+    def test_shows_market_closed(self):
+        prompt = build_user_prompt(
+            SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES,
+            market_status="CLOSED", remaining_opportunities=None,
+        )
+        assert "MARKET: CLOSED" in prompt
+
+    def test_no_market_section_when_defaults(self):
+        # Default call (no market args) should not break existing behaviour
+        prompt = build_user_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES)
+        # Market section is omitted when market_status is None
+        assert "MARKET:" not in prompt
