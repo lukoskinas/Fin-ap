@@ -75,7 +75,9 @@ def build_user_prompt(
     # Market context
     if market_status is not None:
         if market_status == "OPEN" and remaining_opportunities is not None:
-            if remaining_opportunities == 1:
+            if remaining_opportunities == 0:
+                market_line = "MARKET: OPEN | No more trading opportunities today"
+            elif remaining_opportunities == 1:
                 market_line = "MARKET: OPEN | Last trading opportunity today"
             else:
                 market_line = f"MARKET: OPEN | ~{remaining_opportunities} trading opportunities remaining today"

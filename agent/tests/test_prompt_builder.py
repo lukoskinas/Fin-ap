@@ -167,3 +167,11 @@ class TestBuildUserPromptMarketContext:
         prompt = build_user_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES)
         # Market section is omitted when market_status is None
         assert "MARKET:" not in prompt
+
+    def test_shows_no_more_opportunities_when_zero(self):
+        prompt = build_user_prompt(
+            SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES,
+            market_status="OPEN", remaining_opportunities=0,
+        )
+        assert "No more trading opportunities today" in prompt
+        assert "~0" not in prompt
