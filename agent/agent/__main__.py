@@ -4,7 +4,7 @@ import sys
 from agent.api_client import ApiClient, ApiError
 from agent.config import load_config
 from agent.discovery import Discovery
-from agent.loop import run_loop
+from agent.loop import run_loop, _remaining_opportunities
 from agent.ollama_client import OllamaClient, OllamaError
 from agent.trader import Trader
 
@@ -96,7 +96,6 @@ def main():
             market = {"is_open": True, "next_close": None}
 
         if market["is_open"]:
-            from agent.loop import _remaining_opportunities
             remaining = _remaining_opportunities(market.get("next_close"), config.llm_cooldown)
             result = trader.think(remaining_opportunities=remaining)
             logger.info("First tick: %d proposed, %d executed, %d failed",

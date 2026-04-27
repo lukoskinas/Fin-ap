@@ -3,7 +3,6 @@ import math
 import time
 from datetime import datetime, timezone
 
-from agent.api_client import ApiError
 from agent.trader import Trader
 
 logger = logging.getLogger(__name__)
@@ -37,7 +36,7 @@ def run_loop(trader: Trader, tick_interval: int, llm_cooldown: int):
         # Market status gate
         try:
             market = trader._api.get_market_status()
-        except ApiError:
+        except Exception:
             logger.warning("[tick:%d] Market status check failed, assuming open", tick_number)
             market = {"is_open": True, "next_close": None}
 
