@@ -81,13 +81,14 @@ class Trader:
             raise RuntimeError("Must call poll() before think()")
 
         # Build prompt
-        system_prompt = build_system_prompt(self._strategy_text)
+        system_prompt = build_system_prompt(self._strategy_text, max_positions=self._config.max_positions)
         user_prompt = build_user_prompt(
             self._summary,
             self._holdings,
             self._watchlist_quotes,
             self._recent_trades,
             discovery=self._discovery_candidates,
+            max_positions=self._config.max_positions,
         )
 
         # Call LLM

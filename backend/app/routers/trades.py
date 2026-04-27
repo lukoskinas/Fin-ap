@@ -4,6 +4,7 @@ from decimal import Decimal, ROUND_DOWN
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies import get_finnhub
 from app.finnhub_client import FinnhubClient
@@ -53,7 +54,6 @@ def place_trade(
                 status_code=400,
                 detail=f"Insufficient balance. Current balance: {account.balance}",
             )
-        account.balance -= total_cost
 
         holding = (
             db.query(Holding)
@@ -66,7 +66,18 @@ def place_trade(
                 (holding.avg_cost_basis * holding.quantity) + (price * quantity)
             ) / total_shares
             holding.quantity = total_shares
+            account.balance -= total_cost
         else:
+            position_count = (
+                db.query(Holding)
+                .filter(Holding.account_id == account.id)
+                .count()
+            )
+            if position_count >= settings.max_positions:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Position limit reached. Maximum {settings.max_positions} positions allowed. Sell existing holdings to open new ones.",
+                )
             holding = Holding(
                 account_id=account.id,
                 symbol=symbol,
@@ -74,6 +85,7 @@ def place_trade(
                 avg_cost_basis=price,
             )
             db.add(holding)
+            account.balance -= total_cost
 
     elif side == TradeSide.SELL:
         holding = (
