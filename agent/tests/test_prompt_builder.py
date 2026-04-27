@@ -58,7 +58,7 @@ class TestBuildSystemPrompt:
 
     def test_contains_position_limit_constraint(self):
         prompt = build_system_prompt(STRATEGY_TEXT, max_positions=10)
-        assert "10 positions" in prompt or "10" in prompt
+        assert "10 positions" in prompt
         assert "sell" in prompt.lower()
 
 
@@ -123,4 +123,17 @@ class TestBuildUserPrompt:
             max_positions=10
         )
         assert "12/10" in prompt
+        assert "OVER LIMIT" in prompt
+
+    def test_shows_over_limit_warning_at_limit(self):
+        at_limit_holdings = [
+            {"symbol": f"S{i}", "quantity": 1, "avg_cost_basis": 100.0,
+             "current_price": 110.0, "unrealized_pnl": 10.0, "unrealized_pnl_percent": 10.0}
+            for i in range(10)
+        ]
+        prompt = build_user_prompt(
+            SAMPLE_SUMMARY, at_limit_holdings, SAMPLE_QUOTES, SAMPLE_TRADES,
+            max_positions=10
+        )
+        assert "10/10" in prompt
         assert "OVER LIMIT" in prompt

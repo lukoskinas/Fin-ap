@@ -57,7 +57,7 @@ def build_user_prompt(
 ) -> str:
     total_value = summary.get("portfolio_value", 0) + summary["balance"]
     position_count = len(holdings)
-    if position_count > max_positions:
+    if position_count >= max_positions:
         positions_str = f"Positions: {position_count}/{max_positions} ⚠ OVER LIMIT — sell to reduce"
     else:
         positions_str = f"Positions: {position_count}/{max_positions}"
