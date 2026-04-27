@@ -16,10 +16,10 @@ def _remaining_opportunities(next_close_iso: str | None, llm_cooldown: int) -> i
     return max(0, math.ceil(seconds_left / llm_cooldown))
 
 
-def run_loop(trader: Trader, tick_interval: int, llm_cooldown: int):
+def run_loop(trader: Trader, tick_interval: int, llm_cooldown: int, ran_first_think: bool = True):
     """Run the agent loop. poll() runs every tick, think() runs on LLM cooldown when market is open."""
     tick_number = 2  # __main__ already runs tick 1
-    last_think_time = time.monotonic() - llm_cooldown  # ensure think fires on first eligible tick
+    last_think_time = time.monotonic() if ran_first_think else time.monotonic() - llm_cooldown
 
     while True:
         logger.info("[loop] Next poll in %ds", tick_interval)

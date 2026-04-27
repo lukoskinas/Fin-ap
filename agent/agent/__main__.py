@@ -108,7 +108,7 @@ def main():
     # 8. Enter loop
     logger.info("Entering loop (poll every %ds, LLM every %ds)",
                 config.tick_interval, config.llm_cooldown)
-    run_loop(trader, config.tick_interval, config.llm_cooldown)
+    run_loop(trader, config.tick_interval, config.llm_cooldown, ran_first_think=market["is_open"])
 
 
 if __name__ == "__main__":

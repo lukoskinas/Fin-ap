@@ -47,7 +47,7 @@ class TestRunLoopMarketGate:
         # Run one iteration by making sleep raise after first call
         with patch("agent.loop.time.sleep", side_effect=[None, StopIteration]):
             with pytest.raises(StopIteration):
-                run_loop(trader, tick_interval=1, llm_cooldown=1)
+                run_loop(trader, tick_interval=1, llm_cooldown=1, ran_first_think=False)
 
         trader.think.assert_called_once()
 
@@ -56,7 +56,7 @@ class TestRunLoopMarketGate:
 
         with patch("agent.loop.time.sleep", side_effect=[None, StopIteration]):
             with pytest.raises(StopIteration):
-                run_loop(trader, tick_interval=1, llm_cooldown=1)
+                run_loop(trader, tick_interval=1, llm_cooldown=1, ran_first_think=False)
 
         trader.think.assert_not_called()
 
@@ -67,7 +67,7 @@ class TestRunLoopMarketGate:
 
         with patch("agent.loop.time.sleep", side_effect=[None, StopIteration]):
             with pytest.raises(StopIteration):
-                run_loop(trader, tick_interval=1, llm_cooldown=1)
+                run_loop(trader, tick_interval=1, llm_cooldown=1, ran_first_think=False)
 
         trader.think.assert_called_once()
 
@@ -77,7 +77,19 @@ class TestRunLoopMarketGate:
 
         with patch("agent.loop.time.sleep", side_effect=[None, StopIteration]):
             with pytest.raises(StopIteration):
-                run_loop(trader, tick_interval=1, llm_cooldown=1800)
+                run_loop(trader, tick_interval=1, llm_cooldown=1800, ran_first_think=False)
 
         call_kwargs = trader.think.call_args
         assert call_kwargs.kwargs.get("remaining_opportunities") == 2
+
+    def test_think_not_double_fired_when_market_open_at_startup(self):
+        """When __main__ ran think() (ran_first_think=True), the loop must wait a full cooldown."""
+        trader = self._make_trader(market_open=True)
+
+        with patch("agent.loop.time.sleep", side_effect=[None, StopIteration]):
+            with pytest.raises(StopIteration):
+                # llm_cooldown is very large so it won't expire in the test
+                run_loop(trader, tick_interval=1, llm_cooldown=999999, ran_first_think=True)
+
+        # think() should NOT be called because cooldown hasn't expired
+        trader.think.assert_not_called()
