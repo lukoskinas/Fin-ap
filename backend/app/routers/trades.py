@@ -54,7 +54,6 @@ def place_trade(
                 status_code=400,
                 detail=f"Insufficient balance. Current balance: {account.balance}",
             )
-        account.balance -= total_cost
 
         holding = (
             db.query(Holding)
@@ -67,6 +66,7 @@ def place_trade(
                 (holding.avg_cost_basis * holding.quantity) + (price * quantity)
             ) / total_shares
             holding.quantity = total_shares
+            account.balance -= total_cost
         else:
             position_count = (
                 db.query(Holding)
@@ -85,6 +85,7 @@ def place_trade(
                 avg_cost_basis=price,
             )
             db.add(holding)
+            account.balance -= total_cost
 
     elif side == TradeSide.SELL:
         holding = (

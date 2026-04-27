@@ -324,9 +324,10 @@ def test_position_limit_allows_existing_symbol(client):
     account_id = _create_account(client, balance=1_000_000)
     symbols = ["AAPL", "MSFT", "AAA", "BBB", "CCC", "DDD", "EEE", "FFF", "GGG", "HHH"]
     for sym in symbols:
-        client.post("/api/trades", json={
+        resp = client.post("/api/trades", json={
             "account_id": account_id, "symbol": sym, "side": "BUY", "quantity": 1,
         })
+        assert resp.status_code == 201, f"Expected 201 for {sym}, got {resp.status_code}: {resp.json()}"
 
     # Buying more of an existing holding must succeed
     resp = client.post("/api/trades", json={
@@ -340,9 +341,10 @@ def test_position_limit_allows_sell_when_at_limit(client):
     account_id = _create_account(client, balance=1_000_000)
     symbols = ["AAPL", "MSFT", "AAA", "BBB", "CCC", "DDD", "EEE", "FFF", "GGG", "HHH"]
     for sym in symbols:
-        client.post("/api/trades", json={
+        resp = client.post("/api/trades", json={
             "account_id": account_id, "symbol": sym, "side": "BUY", "quantity": 1,
         })
+        assert resp.status_code == 201, f"Expected 201 for {sym}, got {resp.status_code}: {resp.json()}"
 
     resp = client.post("/api/trades", json={
         "account_id": account_id, "symbol": "AAPL", "side": "SELL", "quantity": 1,
