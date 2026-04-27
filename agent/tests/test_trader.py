@@ -15,6 +15,7 @@ def _mock_config():
     cfg.min_cash_reserve_percent = None
     cfg.trade_cooldown_seconds = None
     cfg.trades_log_file = "/dev/null"
+    cfg.max_positions = 10
     return cfg
 
 

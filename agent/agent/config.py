@@ -44,6 +44,9 @@ class Config:
     # New: tick logging
     trades_log_file: str
 
+    # Position limit
+    max_positions: int
+
 
 def _require(name: str) -> str:
     val = os.environ.get(name, "").strip()
@@ -88,4 +91,5 @@ def load_config() -> Config:
         discovery_interval=int(os.environ.get("DISCOVERY_INTERVAL", "900")),
         discovery_min_change=float(os.environ.get("DISCOVERY_MIN_CHANGE", "1.0")),
         trades_log_file=os.environ.get("TRADES_LOG_FILE", "trades_agent.log"),
+        max_positions=int(os.environ.get("MAX_POSITIONS", "10")),
     )

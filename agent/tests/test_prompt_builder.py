@@ -56,6 +56,11 @@ class TestBuildSystemPrompt:
         prompt = build_system_prompt("")
         assert len(prompt) > 100  # still has format rules and default persona
 
+    def test_contains_position_limit_constraint(self):
+        prompt = build_system_prompt(STRATEGY_TEXT, max_positions=10)
+        assert "10 positions" in prompt or "10" in prompt
+        assert "sell" in prompt.lower()
+
 
 class TestBuildUserPrompt:
     def test_contains_account_info(self):
@@ -99,3 +104,23 @@ class TestBuildUserPrompt:
     def test_empty_trades(self):
         prompt = build_user_prompt(SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, [])
         assert "No recent trades" in prompt
+
+    def test_shows_position_count_under_limit(self):
+        prompt = build_user_prompt(
+            SAMPLE_SUMMARY, SAMPLE_HOLDINGS, SAMPLE_QUOTES, SAMPLE_TRADES,
+            max_positions=10
+        )
+        assert "2/10" in prompt  # SAMPLE_HOLDINGS has 2 entries
+
+    def test_shows_over_limit_warning(self):
+        many_holdings = [
+            {"symbol": f"S{i}", "quantity": 1, "avg_cost_basis": 100.0,
+             "current_price": 110.0, "unrealized_pnl": 10.0, "unrealized_pnl_percent": 10.0}
+            for i in range(12)
+        ]
+        prompt = build_user_prompt(
+            SAMPLE_SUMMARY, many_holdings, SAMPLE_QUOTES, SAMPLE_TRADES,
+            max_positions=10
+        )
+        assert "12/10" in prompt
+        assert "OVER LIMIT" in prompt

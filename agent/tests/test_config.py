@@ -115,3 +115,13 @@ class TestConfig:
         with patch.dict(os.environ, _env(), clear=False):
             cfg = load_config()
             assert cfg.tick_interval == 120
+
+    def test_max_positions_defaults_to_10(self):
+        with patch.dict(os.environ, _env(), clear=False):
+            cfg = load_config()
+            assert cfg.max_positions == 10
+
+    def test_max_positions_reads_from_env(self):
+        with patch.dict(os.environ, _env(MAX_POSITIONS="5"), clear=False):
+            cfg = load_config()
+            assert cfg.max_positions == 5

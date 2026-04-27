@@ -15,7 +15,7 @@ def _fmt_percent(value: float) -> str:
     return f"{sign}{value:.1f}%"
 
 
-def build_system_prompt(strategy_text: str) -> str:
+def build_system_prompt(strategy_text: str, max_positions: int = 10) -> str:
     strategy = strategy_text.strip() if strategy_text.strip() else DEFAULT_STRATEGY
 
     lines = [
@@ -42,6 +42,7 @@ def build_system_prompt(strategy_text: str) -> str:
         "CONSTRAINTS:",
         "- Only trade symbols listed in the market data below.",
         "- Only trade if you have conviction based on the data and your strategy.",
+        f"- You may hold at most {max_positions} positions. If you are at or over the limit, you MUST sell before opening any new positions.",
     ]
     return "\n".join(lines)
 
@@ -52,12 +53,19 @@ def build_user_prompt(
     watchlist_quotes: dict[str, dict],
     recent_trades: list[dict],
     discovery: list[dict] | None = None,
+    max_positions: int = 10,
 ) -> str:
     total_value = summary.get("portfolio_value", 0) + summary["balance"]
+    position_count = len(holdings)
+    if position_count > max_positions:
+        positions_str = f"Positions: {position_count}/{max_positions} ⚠ OVER LIMIT — sell to reduce"
+    else:
+        positions_str = f"Positions: {position_count}/{max_positions}"
     lines = [
         f"ACCOUNT: {_fmt_currency(summary['balance'])} cash"
         f" | Portfolio value: {_fmt_currency(total_value)}"
-        f" | Total P&L: {_fmt_percent(summary['total_pnl_percent'])}",
+        f" | Total P&L: {_fmt_percent(summary['total_pnl_percent'])}"
+        f" | {positions_str}",
         "",
     ]
 
