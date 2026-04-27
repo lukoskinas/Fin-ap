@@ -299,3 +299,52 @@ def test_reject_amount_too_small(client):
     })
     assert resp.status_code == 400
     assert "too small" in resp.json()["detail"].lower()
+
+
+def test_position_limit_blocks_new_symbol(client):
+    """Buying into a new symbol when at the limit returns 400."""
+    account_id = _create_account(client, balance=1_000_000)
+    symbols = ["AAPL", "MSFT", "AAA", "BBB", "CCC", "DDD", "EEE", "FFF", "GGG", "HHH"]
+    for sym in symbols:
+        resp = client.post("/api/trades", json={
+            "account_id": account_id, "symbol": sym, "side": "BUY", "quantity": 1,
+        })
+        assert resp.status_code == 201, f"Expected 201 for {sym}, got {resp.status_code}: {resp.json()}"
+
+    # 11th distinct symbol should be rejected
+    resp = client.post("/api/trades", json={
+        "account_id": account_id, "symbol": "ZZZ", "side": "BUY", "quantity": 1,
+    })
+    assert resp.status_code == 400
+    assert "position limit" in resp.json()["detail"].lower()
+
+
+def test_position_limit_allows_existing_symbol(client):
+    """Buying more of an already-held symbol is always allowed, even at the limit."""
+    account_id = _create_account(client, balance=1_000_000)
+    symbols = ["AAPL", "MSFT", "AAA", "BBB", "CCC", "DDD", "EEE", "FFF", "GGG", "HHH"]
+    for sym in symbols:
+        client.post("/api/trades", json={
+            "account_id": account_id, "symbol": sym, "side": "BUY", "quantity": 1,
+        })
+
+    # Buying more of an existing holding must succeed
+    resp = client.post("/api/trades", json={
+        "account_id": account_id, "symbol": "AAPL", "side": "BUY", "quantity": 1,
+    })
+    assert resp.status_code == 201
+
+
+def test_position_limit_allows_sell_when_at_limit(client):
+    """Selling is always allowed regardless of position count."""
+    account_id = _create_account(client, balance=1_000_000)
+    symbols = ["AAPL", "MSFT", "AAA", "BBB", "CCC", "DDD", "EEE", "FFF", "GGG", "HHH"]
+    for sym in symbols:
+        client.post("/api/trades", json={
+            "account_id": account_id, "symbol": sym, "side": "BUY", "quantity": 1,
+        })
+
+    resp = client.post("/api/trades", json={
+        "account_id": account_id, "symbol": "AAPL", "side": "SELL", "quantity": 1,
+    })
+    assert resp.status_code == 201

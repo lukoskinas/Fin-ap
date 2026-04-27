@@ -4,6 +4,7 @@ from decimal import Decimal, ROUND_DOWN
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies import get_finnhub
 from app.finnhub_client import FinnhubClient
@@ -67,6 +68,16 @@ def place_trade(
             ) / total_shares
             holding.quantity = total_shares
         else:
+            position_count = (
+                db.query(Holding)
+                .filter(Holding.account_id == account.id)
+                .count()
+            )
+            if position_count >= settings.max_positions:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Position limit reached. Maximum {settings.max_positions} positions allowed. Sell existing holdings to open new ones.",
+                )
             holding = Holding(
                 account_id=account.id,
                 symbol=symbol,

@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     finnhub_api_key: str = ""
     price_cache_ttl_seconds: int = 60
     cors_origins: str = "http://localhost:3000,http://localhost:3001"
+    max_positions: int = 10
 
     model_config = {"env_file": ".env"}
 

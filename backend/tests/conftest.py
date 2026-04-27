@@ -19,16 +19,19 @@ TestSession = sessionmaker(bind=engine)
 class MockFinnhubClient:
     """Mock Finnhub client for tests. No real API calls."""
 
+    # Symbols that simulate "not found" on the exchange
+    _not_found: frozenset[str] = frozenset({"ZZZZ"})
+
     def search(self, query: str) -> list[dict]:
         if "apple" in query.lower():
             return [{"symbol": "AAPL", "description": "Apple Inc"}]
         return []
 
     def get_quote(self, symbol: str, db) -> dict | None:
-        prices = {"AAPL": Decimal("182.50"), "MSFT": Decimal("416.40")}
-        price = prices.get(symbol)
-        if price is None:
+        if symbol in self._not_found:
             return None
+        prices = {"AAPL": Decimal("182.50"), "MSFT": Decimal("416.40")}
+        price = prices.get(symbol, Decimal("100.00"))
         return {
             "symbol": symbol,
             "price": price,
