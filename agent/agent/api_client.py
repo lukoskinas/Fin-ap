@@ -89,3 +89,12 @@ class ApiClient:
             detail = resp.json().get("detail", resp.text) if resp.headers.get("content-type", "").startswith("application/json") else resp.text
             raise ApiError(f"Trade failed: {detail}", resp.status_code)
         return resp.json()
+
+    def get_market_status(self) -> dict:
+        resp = requests.get(
+            f"{self._base_url}/market/status",
+            timeout=self._timeout,
+        )
+        if resp.status_code != 200:
+            raise ApiError(f"Failed to get market status: {resp.text}", resp.status_code)
+        return resp.json()

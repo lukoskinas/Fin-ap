@@ -159,3 +159,43 @@ class TestPlaceTradeWithAmount:
             body = mock.call_args[1]["json"]
             assert body["amount"] == 500.0
             assert "quantity" not in body
+
+
+class TestGetMarketStatus:
+    def test_returns_open_status(self):
+        status = {
+            "is_open": True,
+            "status": "OPEN",
+            "next_open": "2026-04-29T09:30:00-04:00",
+            "next_close": "2026-04-28T16:00:00-04:00",
+        }
+        with patch("agent.api_client.requests.get",
+                   return_value=_mock_response(200, status)) as mock:
+            client = ApiClient(BASE_URL, ACCOUNT_ID)
+            result = client.get_market_status()
+
+        assert result["is_open"] is True
+        assert result["status"] == "OPEN"
+        assert "next_close" in result
+        mock.assert_called_once_with(f"{BASE_URL}/market/status", timeout=10)
+
+    def test_returns_closed_status(self):
+        status = {
+            "is_open": False,
+            "status": "CLOSED",
+            "next_open": "2026-04-29T09:30:00-04:00",
+            "next_close": "2026-04-29T16:00:00-04:00",
+        }
+        with patch("agent.api_client.requests.get",
+                   return_value=_mock_response(200, status)):
+            client = ApiClient(BASE_URL, ACCOUNT_ID)
+            result = client.get_market_status()
+
+        assert result["is_open"] is False
+
+    def test_raises_api_error_on_failure(self):
+        with patch("agent.api_client.requests.get",
+                   return_value=_mock_response(503)):
+            client = ApiClient(BASE_URL, ACCOUNT_ID)
+            with pytest.raises(ApiError):
+                client.get_market_status()
