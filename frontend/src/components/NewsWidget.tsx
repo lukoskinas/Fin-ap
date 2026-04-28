@@ -24,12 +24,14 @@ export default function NewsWidget({ accountId }: Props) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     news
       .portfolio(accountId, undefined, undefined, 3)
-      .then((res) => setArticles(res.articles))
-      .catch(() => setArticles([]))
-      .finally(() => setLoading(false));
+      .then((res) => { if (!cancelled) setArticles(res.articles); })
+      .catch(() => { if (!cancelled) setArticles([]); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, [accountId]);
 
   if (loading) {
@@ -51,9 +53,9 @@ export default function NewsWidget({ accountId }: Props) {
     <div className="bg-gray-900 border border-gray-800 rounded-lg p-4 mt-6">
       <h3 className="text-sm font-semibold text-gray-400 mb-3">Latest News</h3>
       <div className="space-y-3">
-        {articles.map((article, i) => (
+        {articles.map((article) => (
           <a
-            key={i}
+            key={article.url}
             href={article.url}
             target="_blank"
             rel="noopener noreferrer"
