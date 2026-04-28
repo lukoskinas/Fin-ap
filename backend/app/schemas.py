@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -138,7 +139,7 @@ class NewsArticle(BaseModel):
     image: str | None = None
     datetime: int
     related: str
-    category: str
+    category: Literal["company", "market"]
 
 
 class NewsResponse(BaseModel):
