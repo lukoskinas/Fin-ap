@@ -170,7 +170,7 @@ class FinnhubClient:
                 return None
             ttl = timedelta(seconds=settings.news_cache_ttl_seconds)
             now = datetime.now(timezone.utc)
-            cached_time = cached.fetched_at.replace(tzinfo=timezone.utc) if cached.fetched_at.tzinfo is None else cached.fetched_at
+            cached_time = cached.fetched_at
             if now - cached_time > ttl:
                 return None
             return json.loads(cached.data)
@@ -190,6 +190,9 @@ class FinnhubClient:
             else:
                 cache_db.add(NewsCache(cache_key=cache_key, data=serialized, fetched_at=now))
             cache_db.commit()
+        except Exception:
+            cache_db.rollback()
+            raise
         finally:
             cache_db.close()
 

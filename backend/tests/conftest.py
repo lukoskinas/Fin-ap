@@ -88,10 +88,10 @@ class MockFinnhubClient:
                 },
             ],
         }
-        return news.get(symbol, [])
+        return [dict(a) for a in news.get(symbol, [])]
 
     def get_market_news(self, category: str = "general") -> list[dict]:
-        return [
+        articles = [
             {
                 "headline": "Fed holds rates steady",
                 "summary": "The Federal Reserve held interest rates unchanged.",
@@ -102,6 +102,7 @@ class MockFinnhubClient:
                 "related": "",
             },
         ]
+        return [dict(a) for a in articles]
 
 
 @pytest.fixture(autouse=True)
