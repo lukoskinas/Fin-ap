@@ -63,6 +63,46 @@ class MockFinnhubClient:
             return None
         return quote["price"]
 
+    def get_company_news(self, symbol: str, from_date: str, to_date: str) -> list[dict]:
+        news = {
+            "AAPL": [
+                {
+                    "headline": "Apple releases new product",
+                    "summary": "Apple Inc announced a new product line today.",
+                    "source": "Reuters",
+                    "url": "https://example.com/apple-news",
+                    "image": "https://example.com/apple.jpg",
+                    "datetime": 1700000000,
+                    "related": "AAPL",
+                },
+            ],
+            "MSFT": [
+                {
+                    "headline": "Microsoft Azure growth beats estimates",
+                    "summary": "Microsoft reported strong cloud revenue.",
+                    "source": "CNBC",
+                    "url": "https://example.com/msft-news",
+                    "image": None,
+                    "datetime": 1700000100,
+                    "related": "MSFT",
+                },
+            ],
+        }
+        return news.get(symbol, [])
+
+    def get_market_news(self, category: str = "general") -> list[dict]:
+        return [
+            {
+                "headline": "Fed holds rates steady",
+                "summary": "The Federal Reserve held interest rates unchanged.",
+                "source": "Bloomberg",
+                "url": "https://example.com/fed-news",
+                "image": "https://example.com/fed.jpg",
+                "datetime": 1700000200,
+                "related": "",
+            },
+        ]
+
 
 @pytest.fixture(autouse=True)
 def setup_db():

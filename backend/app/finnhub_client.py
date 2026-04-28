@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -7,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import SessionLocal
-from app.models import PriceCache
+from app.models import NewsCache, PriceCache
 
 
 class FinnhubClient:
@@ -87,6 +88,110 @@ class FinnhubClient:
         if quote is None:
             return None
         return quote["price"]
+
+    def get_company_news(self, symbol: str, from_date: str, to_date: str) -> list[dict]:
+        """Get company news for a symbol within a date range."""
+        cache_key = f"company:{symbol}:{from_date}:{to_date}"
+        cached = self._get_cached_news(cache_key)
+        if cached is not None:
+            return cached
+
+        try:
+            articles = self._client.company_news(symbol, _from=from_date, to=to_date)
+        except finnhub.FinnhubRequestException as e:
+            if "429" in str(e):
+                raise HTTPException(
+                    status_code=503,
+                    detail="Finnhub rate limit exceeded. Try again shortly.",
+                    headers={"Retry-After": "60"},
+                ) from e
+            raise HTTPException(status_code=503, detail="Finnhub API unavailable") from e
+        except Exception as e:
+            raise HTTPException(status_code=503, detail="Finnhub API unavailable") from e
+
+        result = [
+            {
+                "headline": a.get("headline", ""),
+                "summary": a.get("summary", ""),
+                "source": a.get("source", ""),
+                "url": a.get("url", ""),
+                "image": a.get("image") or None,
+                "datetime": a.get("datetime", 0),
+                "related": a.get("related", symbol),
+            }
+            for a in articles
+        ]
+
+        self._update_news_cache(cache_key, result)
+        return result
+
+    def get_market_news(self, category: str = "general") -> list[dict]:
+        """Get general market news."""
+        cache_key = f"market:{category}"
+        cached = self._get_cached_news(cache_key)
+        if cached is not None:
+            return cached
+
+        try:
+            articles = self._client.general_news(category)
+        except finnhub.FinnhubRequestException as e:
+            if "429" in str(e):
+                raise HTTPException(
+                    status_code=503,
+                    detail="Finnhub rate limit exceeded. Try again shortly.",
+                    headers={"Retry-After": "60"},
+                ) from e
+            raise HTTPException(status_code=503, detail="Finnhub API unavailable") from e
+        except Exception as e:
+            raise HTTPException(status_code=503, detail="Finnhub API unavailable") from e
+
+        result = [
+            {
+                "headline": a.get("headline", ""),
+                "summary": a.get("summary", ""),
+                "source": a.get("source", ""),
+                "url": a.get("url", ""),
+                "image": a.get("image") or None,
+                "datetime": a.get("datetime", 0),
+                "related": a.get("related", ""),
+            }
+            for a in articles
+        ]
+
+        self._update_news_cache(cache_key, result)
+        return result
+
+    def _get_cached_news(self, cache_key: str) -> list[dict] | None:
+        """Return cached news if fresh, None otherwise."""
+        cache_db = SessionLocal()
+        try:
+            cached = cache_db.query(NewsCache).filter(NewsCache.cache_key == cache_key).first()
+            if cached is None:
+                return None
+            ttl = timedelta(seconds=settings.news_cache_ttl_seconds)
+            now = datetime.now(timezone.utc)
+            cached_time = cached.fetched_at.replace(tzinfo=timezone.utc) if cached.fetched_at.tzinfo is None else cached.fetched_at
+            if now - cached_time > ttl:
+                return None
+            return json.loads(cached.data)
+        finally:
+            cache_db.close()
+
+    def _update_news_cache(self, cache_key: str, data: list[dict]) -> None:
+        """Update news cache in its own session."""
+        cache_db = SessionLocal()
+        try:
+            cached = cache_db.query(NewsCache).filter(NewsCache.cache_key == cache_key).first()
+            now = datetime.now(timezone.utc)
+            serialized = json.dumps(data)
+            if cached:
+                cached.data = serialized
+                cached.fetched_at = now
+            else:
+                cache_db.add(NewsCache(cache_key=cache_key, data=serialized, fetched_at=now))
+            cache_db.commit()
+        finally:
+            cache_db.close()
 
     def _get_cached_price(self, symbol: str, db: Session) -> dict | None:
         cached = db.query(PriceCache).filter(PriceCache.symbol == symbol).first()
