@@ -18,7 +18,6 @@ class Config:
 
     # Agent behavior
     tick_interval: int
-    watchlist: list[str]
     recent_trades_limit: int
     log_level: str
 
@@ -76,7 +75,6 @@ def load_config() -> Config:
         ollama_temperature=float(os.environ.get("OLLAMA_TEMPERATURE", "0.3")),
         ollama_timeout=int(os.environ.get("OLLAMA_TIMEOUT", "120")),
         tick_interval=int(os.environ.get("TICK_INTERVAL", "120")),
-        watchlist=[s.strip() for s in _require("WATCHLIST").split(",") if s.strip()],
         recent_trades_limit=int(os.environ.get("RECENT_TRADES_LIMIT", "10")),
         log_level=os.environ.get("LOG_LEVEL", "INFO"),
         max_trade_value=_optional_float("MAX_TRADE_VALUE"),

@@ -34,15 +34,16 @@ class FinnhubClient:
 
         try:
             raw = self._client.quote(symbol)
-        except finnhub.FinnhubRequestException as e:
-            if "429" in str(e):
+        except Exception as e:
+            stale = self._get_stale_price(symbol, db)
+            if stale is not None:
+                return stale
+            if isinstance(e, finnhub.FinnhubRequestException) and "429" in str(e):
                 raise HTTPException(
                     status_code=503,
                     detail="Finnhub rate limit exceeded. Try again shortly.",
                     headers={"Retry-After": "60"},
                 ) from e
-            raise HTTPException(status_code=503, detail="Finnhub API unavailable") from e
-        except Exception as e:
             raise HTTPException(status_code=503, detail="Finnhub API unavailable") from e
 
         if raw.get("c", 0) == 0:
@@ -204,6 +205,24 @@ class FinnhubClient:
         cached_time = cached.fetched_at.replace(tzinfo=timezone.utc) if cached.fetched_at.tzinfo is None else cached.fetched_at
         if now - cached_time > ttl:
             return None
+        return {
+            "symbol": symbol,
+            "price": cached.price,
+            "change": Decimal("0"),
+            "percent_change": Decimal("0"),
+            "high": Decimal("0"),
+            "low": Decimal("0"),
+            "open": Decimal("0"),
+            "previous_close": Decimal("0"),
+            "timestamp": int(cached_time.timestamp()),
+        }
+
+    def _get_stale_price(self, symbol: str, db: Session) -> dict | None:
+        """Return cached price regardless of TTL — used as fallback on Finnhub failure."""
+        cached = db.query(PriceCache).filter(PriceCache.symbol == symbol).first()
+        if cached is None:
+            return None
+        cached_time = cached.fetched_at.replace(tzinfo=timezone.utc) if cached.fetched_at.tzinfo is None else cached.fetched_at
         return {
             "symbol": symbol,
             "price": cached.price,

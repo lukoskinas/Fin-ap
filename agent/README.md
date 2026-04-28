@@ -37,7 +37,6 @@ See `.env.example` for all options. Key settings:
 | `ACCOUNT_ID` | (required) | Fin-ap account UUID to trade on |
 | `OLLAMA_MODEL` | `mistral-nemo:latest` | Ollama model for trade decisions |
 | `TICK_INTERVAL` | `300` | Seconds between trade ticks |
-| `WATCHLIST` | `AAPL,MSFT,GOOGL,NVDA,AMZN` | Symbols to monitor |
 
 ## Tests
 

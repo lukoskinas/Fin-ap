@@ -15,7 +15,6 @@ def _env(**overrides):
         "OLLAMA_TEMPERATURE": "0.3",
         "OLLAMA_TIMEOUT": "120",
         "TICK_INTERVAL": "120",
-        "WATCHLIST": "AAPL,MSFT,GOOGL",
         "RECENT_TRADES_LIMIT": "10",
         "LOG_LEVEL": "INFO",
     }
@@ -34,19 +33,12 @@ class TestConfig:
             assert cfg.ollama_model == "mistral-nemo:latest"
             assert cfg.ollama_temperature == 0.3
             assert cfg.tick_interval == 120
-            assert cfg.watchlist == ["AAPL", "MSFT", "GOOGL"]
             assert cfg.recent_trades_limit == 10
 
     def test_missing_account_id_raises(self):
         env = _env(ACCOUNT_ID="")
         with patch.dict(os.environ, env, clear=False):
             with pytest.raises(ValueError, match="ACCOUNT_ID"):
-                load_config()
-
-    def test_missing_watchlist_raises(self):
-        env = _env(WATCHLIST="")
-        with patch.dict(os.environ, env, clear=False):
-            with pytest.raises(ValueError, match="WATCHLIST"):
                 load_config()
 
     def test_optional_guardrails_default_none(self):

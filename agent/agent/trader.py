@@ -47,22 +47,6 @@ class Trader:
         for h in self._holdings:
             self._quotes_map[h["symbol"]] = h["current_price"]
 
-        # Fetch watchlist quotes
-        self._watchlist_quotes = {}
-        for symbol in self._config.watchlist:
-            if symbol in held_symbols:
-                continue
-            try:
-                quote = self._api.get_quote(symbol)
-                if quote:
-                    self._watchlist_quotes[symbol] = {
-                        "price": quote["price"],
-                        "percent_change": quote.get("percent_change", 0),
-                    }
-                    self._quotes_map[symbol] = quote["price"]
-            except ApiError as e:
-                logger.warning("[poll] Quote failed for %s: %s", symbol, e)
-
         # Discovery
         candidates = self._discovery.maybe_run(held_symbols=held_symbols)
         if candidates is not None:
@@ -103,7 +87,7 @@ class Trader:
         # Parse response
         held_symbols = {h["symbol"] for h in self._holdings}
         discovery_symbols = {c["symbol"] for c in (self._discovery_candidates or [])}
-        valid_symbols = held_symbols | set(self._config.watchlist) | discovery_symbols
+        valid_symbols = held_symbols | set(self._watchlist_quotes) | discovery_symbols
 
         reasoning, proposals = parse_response(response_data, valid_symbols)
         logger.info("[think] Reasoning: %s", reasoning[:200] if reasoning else "(none)")

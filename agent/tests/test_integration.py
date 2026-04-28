@@ -7,7 +7,6 @@ from agent.trader import Trader
 
 def _mock_config():
     cfg = MagicMock()
-    cfg.watchlist = ["AAPL", "MSFT", "GOOGL"]
     cfg.recent_trades_limit = 10
     cfg.max_trade_value = None
     cfg.max_trades_per_day = None
@@ -72,7 +71,11 @@ class TestIntegration:
         }
 
         trader = Trader(api, llm, _mock_config(),
-                        strategy_text="test strategy", discovery=_mock_discovery())
+                        strategy_text="test strategy",
+                        discovery=_mock_discovery([
+                            {"symbol": "MSFT", "price": 416.4, "percent_change": 0.5,
+                             "name": "Microsoft", "sector": "Technology"},
+                        ]))
         trader.poll()
         result = trader.think()
 

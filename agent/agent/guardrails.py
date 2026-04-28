@@ -99,6 +99,20 @@ def _check_min_cash_reserve(proposal, context, min_percent):
     return GuardrailResult(approved=True)
 
 
+def _check_max_positions(proposal, context, max_positions):
+    if proposal.side == "SELL":
+        return GuardrailResult(approved=True)
+    existing_symbols = {h["symbol"] for h in context.holdings}
+    if proposal.symbol in existing_symbols:
+        return GuardrailResult(approved=True)
+    if len(existing_symbols) >= max_positions:
+        return GuardrailResult(
+            approved=False,
+            reason=f"Already at max positions ({len(existing_symbols)}/{max_positions}); sell an existing position first",
+        )
+    return GuardrailResult(approved=True)
+
+
 def _check_cooldown(proposal, context, cooldown_seconds):
     now = datetime.now(timezone.utc)
     for t in context.recent_trades:
@@ -122,6 +136,8 @@ def _check_cooldown(proposal, context, cooldown_seconds):
 def validate(proposal: TradeProposal, context: GuardrailContext, config) -> GuardrailResult:
     checks = []
 
+    if config.max_positions > 0:
+        checks.append(("max_positions", lambda p, c: _check_max_positions(p, c, config.max_positions)))
     if config.max_trade_value is not None:
         checks.append(("max_trade_value", lambda p, c: _check_max_trade_value(p, c, config.max_trade_value)))
     if config.max_trades_per_day is not None:

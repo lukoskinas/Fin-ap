@@ -34,9 +34,8 @@ def main():
     )
     logger = logging.getLogger(__name__)
     logger.info("LLM Trading Agent starting")
-    logger.info("Model: %s | Poll interval: %ds | LLM cooldown: %ds | Watchlist: %s",
-                config.ollama_model, config.tick_interval, config.llm_cooldown,
-                ",".join(config.watchlist))
+    logger.info("Model: %s | Poll interval: %ds | LLM cooldown: %ds",
+                config.ollama_model, config.tick_interval, config.llm_cooldown)
 
     # 3. Load strategy
     strategy_text = _load_strategy(config.strategy_file)

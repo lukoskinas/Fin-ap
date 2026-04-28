@@ -7,7 +7,6 @@ from agent.api_client import ApiError
 
 def _mock_config():
     cfg = MagicMock()
-    cfg.watchlist = ["AAPL", "MSFT", "GOOGL"]
     cfg.recent_trades_limit = 10
     cfg.max_trade_value = None
     cfg.max_trades_per_day = None
@@ -65,21 +64,6 @@ class TestPoll:
         api.get_account_summary.assert_called_once()
         api.get_portfolio.assert_called_once()
         api.get_recent_trades.assert_called_once_with(limit=10)
-
-    def test_poll_fetches_watchlist_quotes(self):
-        api = _mock_api()
-        llm = _mock_llm({"trades": []})
-        cfg = _mock_config()
-        discovery = MagicMock()
-        discovery.maybe_run.return_value = None
-
-        trader = Trader(api, llm, cfg, strategy_text="test", discovery=discovery)
-        trader.poll()
-
-        # AAPL in holdings, MSFT and GOOGL should have quotes fetched
-        quote_calls = [call[0][0] for call in api.get_quote.call_args_list]
-        assert "MSFT" in quote_calls
-        assert "GOOGL" in quote_calls
 
     def test_poll_runs_discovery(self):
         api = _mock_api()
