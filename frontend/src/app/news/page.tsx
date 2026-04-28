@@ -9,6 +9,7 @@ import {
   StockQuote,
   StockProfile,
 } from "@/lib/api";
+import { fmt } from "@/lib/format";
 
 const DATE_RANGES = [
   { label: "24h", days: 1 },
@@ -178,21 +179,23 @@ export default function NewsPage() {
             </button>
           ))}
         </div>
-        <div className="flex gap-1">
-          {DATE_RANGES.map((r) => (
-            <button
-              key={r.label}
-              onClick={() => setRangeDays(r.days)}
-              className={`px-2 py-1 text-xs rounded ${
-                rangeDays === r.days
-                  ? "bg-blue-600 text-white"
-                  : "bg-gray-800 text-gray-400 hover:text-gray-200"
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
+        {tab !== "market" && (
+          <div className="flex gap-1">
+            {DATE_RANGES.map((r) => (
+              <button
+                key={r.label}
+                onClick={() => setRangeDays(r.days)}
+                className={`px-2 py-1 text-xs rounded ${
+                  rangeDays === r.days
+                    ? "bg-blue-600 text-white"
+                    : "bg-gray-800 text-gray-400 hover:text-gray-200"
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Search profile header */}
@@ -211,7 +214,7 @@ export default function NewsPage() {
               <span className="text-gray-400 font-normal">({searchProfile.symbol})</span>
             </p>
             <p className="text-sm">
-              <span className="text-white">${searchQuote.price.toFixed(2)}</span>{" "}
+              <span className="text-white">${fmt(searchQuote.price)}</span>{" "}
               <span
                 className={searchQuote.change >= 0 ? "text-green-400" : "text-red-400"}
               >
@@ -261,7 +264,7 @@ export default function NewsPage() {
         <div className="space-y-3">
           {articles.map((article) => (
             <a
-              key={article.url}
+              key={`${article.url}-${article.related}`}
               href={article.url}
               target="_blank"
               rel="noopener noreferrer"

@@ -192,7 +192,6 @@ class FinnhubClient:
             cache_db.commit()
         except Exception:
             cache_db.rollback()
-            raise
         finally:
             cache_db.close()
 

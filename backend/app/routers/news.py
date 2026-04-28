@@ -89,6 +89,14 @@ def get_portfolio_news(
         except HTTPException:
             continue
 
+    seen_urls = set()
+    unique_articles = []
+    for a in all_articles:
+        if a.get("url") not in seen_urls:
+            seen_urls.add(a.get("url"))
+            unique_articles.append(a)
+    all_articles = unique_articles
+
     all_articles.sort(key=lambda a: a.get("datetime", 0), reverse=True)
 
     if not all_articles:

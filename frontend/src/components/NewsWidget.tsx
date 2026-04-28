@@ -55,7 +55,7 @@ export default function NewsWidget({ accountId }: Props) {
       <div className="space-y-3">
         {articles.map((article) => (
           <a
-            key={article.url}
+            key={`${article.url}-${article.related}`}
             href={article.url}
             target="_blank"
             rel="noopener noreferrer"
