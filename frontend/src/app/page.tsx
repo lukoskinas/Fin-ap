@@ -5,6 +5,7 @@ import AccountSummary from "@/components/AccountSummary";
 import HoldingsTable from "@/components/HoldingsTable";
 import TradeForm from "@/components/TradeForm";
 import SellDialog from "@/components/SellDialog";
+import NewsWidget from "@/components/NewsWidget";
 import { useAccount } from "@/lib/AccountContext";
 import { Holding } from "@/lib/api";
 
@@ -23,27 +24,30 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="flex gap-6">
-      <div className="flex-1">
-        <AccountSummary key={`summary-${refreshKey}`} accountId={accountId} />
-        <HoldingsTable
-          key={`holdings-${refreshKey}`}
+    <div>
+      <div className="flex gap-6">
+        <div className="flex-1">
+          <AccountSummary key={`summary-${refreshKey}`} accountId={accountId} />
+          <HoldingsTable
+            key={`holdings-${refreshKey}`}
+            accountId={accountId}
+            onHoldingClick={setSelectedHolding}
+          />
+        </div>
+        <TradeForm
           accountId={accountId}
-          onHoldingClick={setSelectedHolding}
+          onTradeComplete={() => setRefreshKey((k) => k + 1)}
         />
+        {selectedHolding && (
+          <SellDialog
+            holding={selectedHolding}
+            accountId={accountId}
+            onComplete={handleSellComplete}
+            onClose={() => setSelectedHolding(null)}
+          />
+        )}
       </div>
-      <TradeForm
-        accountId={accountId}
-        onTradeComplete={() => setRefreshKey((k) => k + 1)}
-      />
-      {selectedHolding && (
-        <SellDialog
-          holding={selectedHolding}
-          accountId={accountId}
-          onComplete={handleSellComplete}
-          onClose={() => setSelectedHolding(null)}
-        />
-      )}
+      <NewsWidget accountId={accountId} />
     </div>
   );
 }
