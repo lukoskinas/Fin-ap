@@ -170,19 +170,21 @@ export const news = {
     const params = new URLSearchParams();
     if (fromDate) params.set("from_date", fromDate);
     if (toDate) params.set("to_date", toDate);
-    if (limit) params.set("limit", String(limit));
+    if (limit !== undefined) params.set("limit", String(limit));
     const qs = params.toString();
     return request<NewsResponse>(`/api/news/portfolio/${accountId}${qs ? `?${qs}` : ""}`);
   },
   market: (limit?: number) => {
-    const qs = limit ? `?limit=${limit}` : "";
-    return request<NewsResponse>(`/api/news/market${qs}`);
+    const params = new URLSearchParams();
+    if (limit !== undefined) params.set("limit", String(limit));
+    const qs = params.toString();
+    return request<NewsResponse>(`/api/news/market${qs ? `?${qs}` : ""}`);
   },
   company: (symbol: string, fromDate?: string, toDate?: string, limit?: number) => {
     const params = new URLSearchParams();
     if (fromDate) params.set("from_date", fromDate);
     if (toDate) params.set("to_date", toDate);
-    if (limit) params.set("limit", String(limit));
+    if (limit !== undefined) params.set("limit", String(limit));
     const qs = params.toString();
     return request<NewsResponse>(`/api/news/company/${symbol}${qs ? `?${qs}` : ""}`);
   },
