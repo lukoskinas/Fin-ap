@@ -10,6 +10,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -86,4 +87,12 @@ class PriceCache(Base):
 
     symbol: Mapped[str] = mapped_column(String(20), primary_key=True)
     price: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class NewsCache(Base):
+    __tablename__ = "news_cache"
+
+    cache_key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    data: Mapped[str] = mapped_column(Text)
     fetched_at: Mapped[datetime] = mapped_column(DateTime)
