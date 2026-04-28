@@ -125,3 +125,21 @@ class StockProfile(BaseModel):
     logo: str
     currency: str
     exchange: str
+
+
+# --- News ---
+
+
+class NewsArticle(BaseModel):
+    headline: str
+    summary: str
+    source: str
+    url: str
+    image: str | None = None
+    datetime: int
+    related: str
+    category: str
+
+
+class NewsResponse(BaseModel):
+    articles: list[NewsArticle]
