@@ -147,3 +147,43 @@ export interface Portfolio {
 export const portfolio = {
   get: (account_id: string) => request<Portfolio>(`/api/portfolio?account_id=${account_id}`),
 };
+
+// --- News ---
+
+export interface NewsArticle {
+  headline: string;
+  summary: string;
+  source: string;
+  url: string;
+  image: string | null;
+  datetime: number;
+  related: string;
+  category: "company" | "market";
+}
+
+export interface NewsResponse {
+  articles: NewsArticle[];
+}
+
+export const news = {
+  portfolio: (accountId: string, fromDate?: string, toDate?: string, limit?: number) => {
+    const params = new URLSearchParams();
+    if (fromDate) params.set("from_date", fromDate);
+    if (toDate) params.set("to_date", toDate);
+    if (limit) params.set("limit", String(limit));
+    const qs = params.toString();
+    return request<NewsResponse>(`/api/news/portfolio/${accountId}${qs ? `?${qs}` : ""}`);
+  },
+  market: (limit?: number) => {
+    const qs = limit ? `?limit=${limit}` : "";
+    return request<NewsResponse>(`/api/news/market${qs}`);
+  },
+  company: (symbol: string, fromDate?: string, toDate?: string, limit?: number) => {
+    const params = new URLSearchParams();
+    if (fromDate) params.set("from_date", fromDate);
+    if (toDate) params.set("to_date", toDate);
+    if (limit) params.set("limit", String(limit));
+    const qs = params.toString();
+    return request<NewsResponse>(`/api/news/company/${symbol}${qs ? `?${qs}` : ""}`);
+  },
+};
