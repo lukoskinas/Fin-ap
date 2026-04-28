@@ -49,7 +49,8 @@ export default function NewsPage() {
   const [searchSymbol, setSearchSymbol] = useState<string | null>(null);
   const [searchProfile, setSearchProfile] = useState<StockProfile | null>(null);
   const [searchQuote, setSearchQuote] = useState<StockQuote | null>(null);
-  const searchTimeout = useRef<ReturnType<typeof setTimeout>>(null);
+  const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchAbort = useRef<AbortController | null>(null);
 
   // Fetch news based on current tab
   useEffect(() => {
@@ -98,6 +99,13 @@ export default function NewsPage() {
     return () => clearInterval(interval);
   }, []);
 
+  // Clean up searchTimeout on unmount
+  useEffect(() => {
+    return () => {
+      if (searchTimeout.current) clearTimeout(searchTimeout.current);
+    };
+  }, []);
+
   // Debounced search
   function handleSearchInput(value: string) {
     setSearchQuery(value);
@@ -109,6 +117,10 @@ export default function NewsPage() {
       return;
     }
     searchTimeout.current = setTimeout(async () => {
+      if (searchAbort.current) searchAbort.current.abort();
+      searchAbort.current = new AbortController();
+      const currentAbort = searchAbort.current;
+
       const symbol = value.trim().toUpperCase();
       setTab("search");
       setSearchSymbol(symbol);
@@ -117,11 +129,15 @@ export default function NewsPage() {
           stocks.profile(symbol).catch(() => null),
           stocks.quote(symbol).catch(() => null),
         ]);
-        setSearchProfile(profile);
-        setSearchQuote(quote);
+        if (!currentAbort.signal.aborted) {
+          setSearchProfile(profile);
+          setSearchQuote(quote);
+        }
       } catch {
-        setSearchProfile(null);
-        setSearchQuote(null);
+        if (!currentAbort.signal.aborted) {
+          setSearchProfile(null);
+          setSearchQuote(null);
+        }
       }
     }, 300);
   }
@@ -237,15 +253,15 @@ export default function NewsPage() {
         </div>
       )}
 
-      {!loading && !error && articles.length === 0 && (
+      {!loading && !error && articles.length === 0 && !(tab === "portfolio" && !accountId) && (
         <p className="text-gray-500 text-center py-12">No news found.</p>
       )}
 
       {!loading && !error && articles.length > 0 && (
         <div className="space-y-3">
-          {articles.map((article, i) => (
+          {articles.map((article) => (
             <a
-              key={i}
+              key={article.url}
               href={article.url}
               target="_blank"
               rel="noopener noreferrer"
