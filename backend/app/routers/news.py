@@ -86,8 +86,15 @@ def get_portfolio_news(
             for article in ticker_articles[:10]:
                 article["category"] = "company"
                 all_articles.append(article)
-        except Exception:
+        except HTTPException:
             continue
 
     all_articles.sort(key=lambda a: a.get("datetime", 0), reverse=True)
+
+    if not all_articles:
+        fallback = finnhub.get_market_news("general")
+        for article in fallback:
+            article["category"] = "market"
+        return {"articles": fallback[:limit]}
+
     return {"articles": all_articles[:limit]}
