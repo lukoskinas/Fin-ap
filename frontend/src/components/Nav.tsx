@@ -50,6 +50,9 @@ export default function Nav({ selectedAccountId, onAccountChange }: Props) {
             <Link href="/history" className="text-gray-300 hover:text-white">
               Trade History
             </Link>
+            <Link href="/news" className="text-gray-300 hover:text-white">
+              News
+            </Link>
           </div>
         </div>
         <div className="flex items-center gap-3">
